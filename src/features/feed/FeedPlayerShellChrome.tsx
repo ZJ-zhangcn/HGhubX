@@ -609,7 +609,6 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
                   <input
                     ref={subFileRef}
                     type="file"
-                    accept=".vtt,.srt,text/vtt,application/x-subrip"
                     className="hidden"
                     aria-label={tr("player.importSubtitle")}
                     onChange={(e) => { onImportSubtitle(e.target.files?.[0]); e.target.value = ""; }}
