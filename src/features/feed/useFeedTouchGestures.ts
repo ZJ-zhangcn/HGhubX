@@ -74,14 +74,43 @@ export function useFeedTouchGestures({
   const scrubPreview = useMemo(() => createScrubPreviewStore(), []);
   const [gestureScrubbing, setGestureScrubbing] = useState(false);
   const scrubTarget = useRef<number | null>(null);
+  /* 拖动进度条时实时 seek 取帧：节流 120ms，上一次 seek 没完成就等 80ms 再补，避免 hls.js 段请求风暴。 */
+  const liveSeekAt = useRef(0);
+  const liveSeekTarget = useRef<number | null>(null);
+  const liveSeekTimer = useRef<number | null>(null);
+  const liveSeekNow = () => {
+    const h = videoRef.current;
+    const el = h?.el();
+    const t = liveSeekTarget.current;
+    liveSeekTimer.current = null;
+    if (!h || !el || t == null) return;
+    if (el.seeking) { liveSeekTimer.current = window.setTimeout(liveSeekNow, 80); return; }
+    liveSeekTarget.current = null;
+    liveSeekAt.current = performance.now();
+    h.seek(t, "scrub_preview");
+  };
+  const liveSeek = (t: number) => {
+    liveSeekTarget.current = t;
+    if (liveSeekTimer.current != null) return;
+    const wait = 120 - (performance.now() - liveSeekAt.current);
+    liveSeekTimer.current = window.setTimeout(liveSeekNow, Math.max(0, wait));
+  };
+  const liveSeekCancel = () => {
+    if (liveSeekTimer.current != null) window.clearTimeout(liveSeekTimer.current);
+    liveSeekTimer.current = null;
+    liveSeekTarget.current = null;
+  };
   /* 进度条拖动 */
   const barRef = useRef<HTMLDivElement>(null);
   const barRectRef = useRef<DOMRect | null>(null);
   const barScrub = useRef(false);
+  const barWasPlaying = useRef(false);
   const barPointerId = useRef<number | null>(null);
   const [barDragging, setBarDragging] = useState(false);
   const scrubbing = gestureScrubbing || barDragging;
   const resetBarScrub = () => {
+    liveSeekCancel();
+    barWasPlaying.current = false;
     barScrub.current = false;
     barPointerId.current = null;
     barRectRef.current = null;
@@ -413,6 +442,7 @@ export function useFeedTouchGestures({
       const target = Math.max(0, Math.min(total, g.base + (dx / g.width) * total));
       scrubTarget.current = target;
       scrubPreview.set(target / total);
+      liveSeek(target);
       setGestureScrubbing(true);
     }
   };
@@ -458,6 +488,7 @@ export function useFeedTouchGestures({
       return;
     }
     if (g.mode === "scrub") {
+      liveSeekCancel();
       const target = scrubTarget.current;
       if (!cancelled && target != null) {
         videoRef.current?.seek(target, "mobile_gesture");
@@ -577,6 +608,8 @@ export function useFeedTouchGestures({
     const pct = barPctAt(clientX, clientY);
     if (pct == null) return null;
     scrubPreview.set(pct);
+    const total = duration || videoRef.current?.el()?.duration || 0;
+    if (total) liveSeek(pct * total);
     return pct;
   };
   useEffect(() => {
@@ -590,6 +623,8 @@ export function useFeedTouchGestures({
     barRectRef.current = e.currentTarget.getBoundingClientRect();
     videoRef.current?.trace("seek.input.down", { input: "mobile_bar" });
     barScrub.current = true;
+    barWasPlaying.current = !!videoRef.current?.isPlayWanted();
+    if (barWasPlaying.current) videoRef.current?.pause();
     barPointerId.current = e.pointerId;
     setBarDragging(true);
     wake();
@@ -620,12 +655,15 @@ export function useFeedTouchGestures({
     wake();
     const pct = !cancelled ? barPctAt(e.clientX, e.clientY) : null;
     barRectRef.current = null;
+    liveSeekCancel();
     if (pct != null && duration) {
       const target = pct * duration;
       videoRef.current?.trace("seek.input.up", { input: "mobile_bar", target });
       videoRef.current?.seek(target, "mobile_bar");
       playbackClock.publish(target);
+      if (barWasPlaying.current && !cancelled) videoRef.current?.play();
     }
+    barWasPlaying.current = false;
     setBarDragging(false);
     scrubPreview.set(null);
   };
