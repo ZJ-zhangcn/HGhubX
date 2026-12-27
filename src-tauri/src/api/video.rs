@@ -100,4 +100,19 @@ mod tests {
         normalize_play_info(&mut info);
         assert!(info.get("subtitles").is_none());
     }
+
+    #[test]
+    fn thumbnails_must_be_https() {
+        let mut info = json!({ "video_url": "https://cdn.example/a.m3u8", "thumbnails": "https://cdn.example/t.vtt" });
+        normalize_play_info(&mut info);
+        assert_eq!(info["thumbnails"], "https://cdn.example/t.vtt");
+
+        let mut bad = json!({ "video_url": "https://cdn.example/a.m3u8", "thumbnails": "http://cdn.example/t.vtt" });
+        normalize_play_info(&mut bad);
+        assert!(bad.get("thumbnails").is_none());
+
+        let mut ctl = json!({ "video_url": "https://cdn.example/a.m3u8", "thumbnails": "https://cdn.example/t.vtt\n" });
+        normalize_play_info(&mut ctl);
+        assert!(ctl.get("thumbnails").is_none());
+    }
 }

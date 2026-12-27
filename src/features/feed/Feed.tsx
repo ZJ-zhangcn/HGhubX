@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cover, isMobile } from "../../shared/api/api";
+import { cover, isMobile, subtitle } from "../../shared/api/api";
 import { useAccount, useNavigationActions, usePlaybackAudio, usePlaybackChrome, usePreferences, useSourceState, useStickyToast, useToast } from "../../shared/model/store";
 import { Img, registerRotatedToastHost } from "../../shared/ui/ui";
 import { registerOverlayBack } from "../../shared/lib/back";
@@ -7,6 +7,7 @@ import { PlaybackLock, VideoSurface, createPlaybackClock, preloadHls, useMediaSe
 import { LandscapeBrightnessOverlay, LandscapeGestureHud, usePlaybackQuality } from "../playback/LandscapeGestureHud";
 import { useLandscapeGestures } from "../playback/useLandscapeGestures";
 import { readSubtitleFile } from "../playback/subtitleFile";
+import { parseThumbnailVtt, type ThumbCue } from "../playback/thumbnailTrack";
 import type { PlaySubtitle } from "../../shared/api/types";
 import { computeFeedWindow, useFeedMediaCache } from "./feedCache";
 import { useContentPreferences } from "../../shared/model/contentPreferences";
@@ -202,7 +203,7 @@ export default function Feed({
   const episodes = detail?.episodes || [];
   const mainUrl = kind === "post" ? (post?.video_url || "") : (playUrls[playKey] || "");
   const hevcUrl = kind === "post" ? "" : (hevcUrls[playKey] || "");
-  const { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku, playSubtitles } = useFeedMediaLoader({
+  const { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku, playSubtitles, playThumbnails } = useFeedMediaLoader({
     active, interactiveOnOpen: mode === "context" && curId === videoIds[startIndex],
     mounted, mode, kind, index, effectiveVideoIds, curId, curEp, nextVideoId, episodes,
     accountScope, lineEpoch, activeSourceRev, browserMode: activeSource?.networkMode === "browser", proxyRetry, setProxyRetry, setOriginEpoch, filtering, allowed, blockReason, onBlocked,
@@ -226,6 +227,19 @@ export default function Feed({
     if (!subs.length) return;
     setSubtitleTrack((cur) => (cur + 1 >= subs.length ? -1 : cur + 1));
   }, [subs.length]);
+  /* 缩略图预览：源给了 thumbnails VTT 才拉，切集重拉。 */
+  const thumbsUrl = playThumbnails[playKey];
+  const [thumbCues, setThumbCues] = useState<ThumbCue[]>([]);
+  useEffect(() => {
+    setThumbCues([]);
+    if (!thumbsUrl) return;
+    let alive = true;
+    fetch(subtitle(thumbsUrl))
+      .then((r) => (r.ok ? r.text() : ""))
+      .then((t) => { if (alive && t) setThumbCues(parseThumbnailVtt(t, thumbsUrl)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [thumbsUrl]);
   const importSubtitle = useCallback(async (file?: File) => {
     if (!file) return;
     try {
@@ -545,7 +559,7 @@ export default function Feed({
 
         <FeedPlayerShellChrome
           videoRef={videoRef} barRef={barRef} playbackClock={playbackClock} danmaku={danmaku}
-          subtitleOn={subtitleTrack >= 0} subtitleLabel={subtitleTrack >= 0 ? subs[subtitleTrack]?.label : undefined} hasSubtitleTracks={subs.length > 0} onCycleSubtitle={cycleSubtitle} onImportSubtitle={importSubtitle}
+          subtitleOn={subtitleTrack >= 0} subtitleLabel={subtitleTrack >= 0 ? subs[subtitleTrack]?.label : undefined} hasSubtitleTracks={subs.length > 0} onCycleSubtitle={cycleSubtitle} onImportSubtitle={importSubtitle} thumbnails={thumbCues}
           isDesktop={isDesktop} active={active && !searching} fs={fs} idle={chromeIdle} rotated={rotated} vpLandscape={vpLandscape}
           theater={theater} setTheater={setTheater} fullscreen={fullscreen} controlsLocked={controlsLocked}
           paused={paused} duration={duration} rate={rate} setRate={setRate} effRate={effRate} gestureCue={cue} lockedRate={lockedRate} onUnlockSpeed={unlockSpeed}

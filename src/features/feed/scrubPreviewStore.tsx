@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
-import { fmtTime } from "../../shared/api/api";
+import { cover, fmtTime } from "../../shared/api/api";
+import { pickThumbCue, type ThumbCue } from "../playback/thumbnailTrack";
 
 export type ScrubPreview = number | null;
 
@@ -31,10 +32,11 @@ export function createScrubPreviewStore(): ScrubPreviewStore {
 const noopSubscribe = () => () => {};
 const nullSnapshot = () => null;
 
-export function ScrubTimePill({ previewStore, fallbackPct = null, duration }: {
+export function ScrubTimePill({ previewStore, fallbackPct = null, duration, thumbnails }: {
   previewStore?: ScrubPreviewStore;
   fallbackPct?: number | null;
   duration: number;
+  thumbnails?: ThumbCue[];
 }) {
   const livePct = useSyncExternalStore(
     previewStore ? previewStore.subscribe : noopSubscribe,
@@ -43,13 +45,27 @@ export function ScrubTimePill({ previewStore, fallbackPct = null, duration }: {
   );
   const pct = livePct ?? fallbackPct;
   if (pct === null) return null;
+  const cue = thumbnails?.length ? pickThumbCue(thumbnails, pct * (duration || 0)) : null;
+  const scale = cue ? Math.min(1, 160 / cue.w) : 1;
   return (
-    <div
-      className="absolute left-1/2 -translate-x-1/2 -top-9 px-3 py-1 rounded-full hg-chip-strong text-[13px] font-bold tabular-nums whitespace-nowrap pointer-events-none elev-2"
-      style={{ background: "rgba(14,18,25,.92)", boxShadow: "0 4px 16px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.14)" }}
-    >
-      <span className="text-white">{fmtTime(pct * (duration || 0))}</span>
-      <span className="hg-ink-4 font-medium"> / {fmtTime(duration)}</span>
+    <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 flex flex-col items-center pointer-events-none elev-2">
+      {cue && (
+        <div className="mb-1 rounded-lg overflow-hidden shadow-lg" style={{ width: Math.round(cue.w * scale), height: Math.round(cue.h * scale), position: "relative", background: "#000" }}>
+          <img
+            src={cover(cue.url)}
+            alt=""
+            draggable={false}
+            style={{ position: "absolute", left: -cue.x * scale, top: -cue.y * scale, transform: `scale(${scale})`, transformOrigin: "0 0", maxWidth: "none" }}
+          />
+        </div>
+      )}
+      <div
+        className="px-3 py-1 rounded-full hg-chip-strong text-[13px] font-bold tabular-nums whitespace-nowrap"
+        style={{ background: "rgba(14,18,25,.92)", boxShadow: "0 4px 16px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.14)" }}
+      >
+        <span className="text-white">{fmtTime(pct * (duration || 0))}</span>
+        <span className="hg-ink-4 font-medium"> / {fmtTime(duration)}</span>
+      </div>
     </div>
   );
 }

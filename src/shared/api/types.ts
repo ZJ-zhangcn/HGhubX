@@ -182,6 +182,8 @@ export type PlayInfo = {
   headers?: PlayHeaders;
   danmaku?: PlayDanmakuSource;
   subtitles?: PlaySubtitle[];
+  /** 缩略图雪碧图轨（WebVTT，cue 文本 `<img url>#xywh=x,y,w,h`）。 */
+  thumbnails?: string;
 };
 
 export type RankItem = {

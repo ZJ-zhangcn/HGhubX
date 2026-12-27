@@ -165,6 +165,7 @@ export function useFeedMediaLoader({
   playQualitiesRef.current = playQualities;
   const [playDanmaku, setPlayDanmaku] = useState<Record<string, PlayDanmakuSource>>({});
   const [playSubtitles, setPlaySubtitles] = useState<Record<string, PlaySubtitle[]>>({});
+  const [playThumbnails, setPlayThumbnails] = useState<Record<string, string>>({});
   const resolvedQualitiesRef = useRef(new Map<string, PlayQuality[]>());
   const activePlayKeyRef = useRef(playKey);
   activePlayKeyRef.current = playKey;
@@ -483,6 +484,17 @@ export function useFeedMediaLoader({
             return next;
           });
         }
+        if (typeof info?.thumbnails === "string" && info.thumbnails) {
+          const t = info.thumbnails;
+          setPlayThumbnails((prev) => ({ ...prev, [playKey]: t }));
+        } else {
+          setPlayThumbnails((prev) => {
+            if (!(playKey in prev)) return prev;
+            const next = { ...prev };
+            delete next[playKey];
+            return next;
+          });
+        }
         recordPlayStart(curId, curEp, info?.isLive ? 0 : info?.duration);
       })
       .catch((e) => {
@@ -565,5 +577,5 @@ export function useFeedMediaLoader({
     playDanmaku: playDanmaku[playKey],
   });
 
-  return { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku, playSubtitles };
+  return { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku, playSubtitles, playThumbnails };
 }

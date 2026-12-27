@@ -36,6 +36,7 @@ import { PanelSwipeArea } from "./PanelSwipeArea";
 import { DuoSeatedDeck, type SeatedTab } from "./DuoSeatedDeck";
 import { ScrubTimePill, type ScrubPreviewStore } from "./scrubPreviewStore";
 import type { MobileGestureCue } from "./mobileHold";
+import type { ThumbCue } from "../playback/thumbnailTrack";
 import MobileGestureFeedback from "./MobileGestureFeedback";
 import {
   IBack, IBoltF, IClose, ICompress, IDanmaku, IGlobe, IList, ILockF, IMore, INext, IPauseF, IPip, IPlayF, ISearch, IVol, IVolMute,
@@ -161,6 +162,8 @@ type Props = {
   onCycleSubtitle?: () => void;
   /** 本地字幕文件导入（.vtt/.srt）。 */
   onImportSubtitle?: (file?: File) => void;
+  /** 进度条拖动预览用的缩略图 cue 表。 */
+  thumbnails?: ThumbCue[];
 };
 
 export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
@@ -176,7 +179,7 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
   scrubbing: isScrubbing, scrubPreview, scrub = null, barPct = null, onBarDown, onBarMove, onBarUp,
   pickEp, desktopNext, onNext, lockControls, landscapeVideo = false, enterFs, toggleFull, exitFs,
   onFollow, openTag, openTagMenu, closePanels, pushPage, toast, topTools, danmaku,
-  subtitleOn, subtitleLabel, hasSubtitleTracks, onCycleSubtitle, onImportSubtitle,
+  subtitleOn, subtitleLabel, hasSubtitleTracks, onCycleSubtitle, onImportSubtitle, thumbnails,
 }: Omit<Props, "clean">) {
   const subFileRef = useRef<HTMLInputElement>(null);
   const [danmakuOpen, setDanmakuOpen] = useState(false);
@@ -512,7 +515,7 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
                 boxShadow: scrubbing ? "0 0 0 4px rgba(255,255,255,.26), 0 2px 8px rgba(0,0,0,.6)" : "0 0 8px rgba(0,0,0,.55)",
                 transition: "transform .14s ease, background-color .16s ease",
               }} />
-            {scrubbing && <ScrubTimePill previewStore={scrubPreview} fallbackPct={legacyPct} duration={duration} />}
+            {scrubbing && <ScrubTimePill previewStore={scrubPreview} fallbackPct={legacyPct} duration={duration} thumbnails={thumbnails} />}
           </div>
         </div>
       )}

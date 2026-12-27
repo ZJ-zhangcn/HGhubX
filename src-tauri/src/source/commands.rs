@@ -2594,6 +2594,11 @@ pub(crate) fn normalize_play_info(info: &mut Value) {
             obj.insert("subtitles".into(), clean);
         }
     }
+    match obj.get("thumbnails") {
+        Some(Value::String(u)) if u.starts_with("https://") && u.len() <= 512 && !u.chars().any(|c| c.is_control()) => {}
+        Some(_) => { obj.remove("thumbnails"); }
+        None => {}
+    }
 }
 
 /// Sanitize plugin-declared external subtitle tracks (`[{lang,label,url,default}]`).
