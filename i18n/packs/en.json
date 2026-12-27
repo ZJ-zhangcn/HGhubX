@@ -1568,6 +1568,7 @@
     "player.exitPortraitDockShortcut": "Restore Window Shift+F",
     "player.extreme": "Extreme",
     "player.fullscreenF": "Fullscreen F",
+    "player.importSubtitle": "Import subtitle file",
     "player.localMediaServiceFailedToStart": "Local media service failed to start; switch videos or retry",
     "player.lockPlaybackControls": "Lock playback controls",
     "player.mediaAuthRequired": "Media stream requires authentication or expired; refresh, sign in again, or switch line",

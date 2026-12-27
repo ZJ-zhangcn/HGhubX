@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useState, type CSSProperties, type Dispatch, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { Button, SegmentedControl } from "../../shared/ui/ios/controls";
 import { Loader } from "../../shared/ui/ios/effects";
 import { useSeasons } from "../../shared/model/useSeasons";
@@ -157,7 +157,10 @@ type Props = {
   danmaku?: DanmakuController;
   subtitleOn?: boolean;
   subtitleLabel?: string;
+  hasSubtitleTracks?: boolean;
   onCycleSubtitle?: () => void;
+  /** 本地字幕文件导入（.vtt/.srt）。 */
+  onImportSubtitle?: (file?: File) => void;
 };
 
 export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
@@ -173,8 +176,9 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
   scrubbing: isScrubbing, scrubPreview, scrub = null, barPct = null, onBarDown, onBarMove, onBarUp,
   pickEp, desktopNext, onNext, lockControls, landscapeVideo = false, enterFs, toggleFull, exitFs,
   onFollow, openTag, openTagMenu, closePanels, pushPage, toast, topTools, danmaku,
-  subtitleOn, subtitleLabel, onCycleSubtitle,
+  subtitleOn, subtitleLabel, hasSubtitleTracks, onCycleSubtitle, onImportSubtitle,
 }: Omit<Props, "clean">) {
+  const subFileRef = useRef<HTMLInputElement>(null);
   const [danmakuOpen, setDanmakuOpen] = useState(false);
   const { capabilities, lineEpoch, activeSource } = useSourceState();
   const { hiddenPlaybackButtons } = usePreferences();
@@ -591,16 +595,26 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
                   <IDanmaku size={16} />
                 </Button>
               )}
-              {onCycleSubtitle && kind === "video" && !playbackDisabled && (
-                <Button
-                  type="button"
-                  aria-label={tr("player.subtitles")}
-                  aria-pressed={!!subtitleOn}
-                  onClick={() => { triggerHaptic("tap"); onCycleSubtitle(); }}
-                  className={`mobile-fs-btn hg-chip shrink-0 rounded-full flex items-center justify-center px-2 text-[12px] font-bold pressable${subtitleOn ? " is-on" : " opacity-75"}`}
-                >
-                  {subtitleOn ? (subtitleLabel || tr("player.subtitles")) : "CC"}
-                </Button>
+              {onImportSubtitle && kind === "video" && !playbackDisabled && (
+                <>
+                  <Button
+                    type="button"
+                    aria-label={tr("player.subtitles")}
+                    aria-pressed={!!subtitleOn}
+                    onClick={() => { triggerHaptic("tap"); if (hasSubtitleTracks) onCycleSubtitle?.(); else subFileRef.current?.click(); }}
+                    className={`mobile-fs-btn hg-chip shrink-0 rounded-full flex items-center justify-center px-2 text-[12px] font-bold pressable${subtitleOn ? " is-on" : " opacity-75"}`}
+                  >
+                    {subtitleOn ? (subtitleLabel || tr("player.subtitles")) : "CC"}
+                  </Button>
+                  <input
+                    ref={subFileRef}
+                    type="file"
+                    accept=".vtt,.srt,text/vtt,application/x-subrip"
+                    className="hidden"
+                    aria-label={tr("player.importSubtitle")}
+                    onChange={(e) => { onImportSubtitle(e.target.files?.[0]); e.target.value = ""; }}
+                  />
+                </>
               )}
               {!isHidden("fullscreen") && <Button onClick={exitFs} aria-label={tr("feed.exitFullscreen")}
                 className="mobile-fs-exit mobile-fs-btn hg-chip shrink-0 rounded-full flex items-center justify-center pressable">

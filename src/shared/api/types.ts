@@ -118,9 +118,11 @@ export type PlaySubtitle = {
   lang: string;
   /** 展示名。 */
   label: string;
-  /** 上游 https WebVTT 地址（勿写本地协议前缀）。 */
+  /** 上游 https WebVTT 地址（勿写本地协议前缀）；`local` 时为 blob 地址。 */
   url: string;
   default?: boolean;
+  /** 用户本地导入的字幕文件（blob URL，不走 /sub 代理）。 */
+  local?: boolean;
 };
 
 export type DanmakuServer = {

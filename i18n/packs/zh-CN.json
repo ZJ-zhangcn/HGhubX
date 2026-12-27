@@ -1568,6 +1568,7 @@
     "player.exitPortraitDockShortcut": "恢复默认窗口 Shift+F",
     "player.extreme": "极强",
     "player.fullscreenF": "全屏 F",
+    "player.importSubtitle": "导入字幕文件",
     "player.localMediaServiceFailedToStart": "本地媒体服务启动失败，请切换视频或重试",
     "player.lockPlaybackControls": "锁定播放控制",
     "player.mediaAuthRequired": "视频播放地址需要鉴权或已过期，请刷新页面、重新登录或切换线路",

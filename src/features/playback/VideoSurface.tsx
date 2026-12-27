@@ -2320,7 +2320,7 @@ const VideoSurface = forwardRef<VideoHandle, VideoSurfaceProps>(function VideoSu
             kind="subtitles"
             label={t.label}
             srcLang={t.lang}
-            src={subtitle(t.url)}
+            src={t.local ? t.url : subtitle(t.url)}
             default={i === subtitleTrack}
           />
         ))}

@@ -1358,6 +1358,7 @@
     "player.exitFullscreenEsc": "ออกจากโหมดเต็มหน้าจอ (Esc)",
     "player.extreme": "สูงสุด",
     "player.fullscreenF": "เต็มหน้าจอ (F)",
+    "player.importSubtitle": "นำเข้าไฟล์คำบรรยาย",
     "player.localMediaServiceFailedToStart": "บริการสื่อในเครื่องเริ่มทำงานไม่สำเร็จ โปรดเปลี่ยนวิดีโอหรือลองอีกครั้ง",
     "player.lockPlaybackControls": "ล็อกการควบคุมการเล่น",
     "player.mediaSourceDeniedAccessPossibleRegion": "แหล่งสื่อปฏิเสธการเข้าถึง (อาจมีข้อจำกัดตามภูมิภาคหรือการป้องกันการฝังลิงก์) โปรดเปลี่ยนเครือข่ายหรือแหล่งวิดีโอ",

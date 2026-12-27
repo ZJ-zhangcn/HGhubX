@@ -6,6 +6,8 @@ import { registerOverlayBack } from "../../shared/lib/back";
 import { PlaybackLock, VideoSurface, createPlaybackClock, preloadHls, useMediaSession, useVideoFit, type VideoHandle } from "../playback";
 import { LandscapeBrightnessOverlay, LandscapeGestureHud, usePlaybackQuality } from "../playback/LandscapeGestureHud";
 import { useLandscapeGestures } from "../playback/useLandscapeGestures";
+import { readSubtitleFile } from "../playback/subtitleFile";
+import type { PlaySubtitle } from "../../shared/api/types";
 import { computeFeedWindow, useFeedMediaCache } from "./feedCache";
 import { useContentPreferences } from "../../shared/model/contentPreferences";
 import { sourceDisplayName } from "../../shared/model/sourceOrganization";
@@ -212,8 +214,11 @@ export default function Feed({
     requestDetail, putDetail, putPost, markChecked, setTagError, clearTagError,
     putPlayUrl, putHevcUrl, clearPlayUrl, clearAllPlayUrls, keepOnlyPlayUrl, isPlayUrlFresh, hasPlayUrl, putRelated, isCurrentPlayback, recordPlayStart, hasHistoryFor, resolvePrefetchEp,
   });
-  /* 外挂字幕：默认选 default 轨（无则第一轨），CC 按钮循环 关闭→轨1→轨2… */
-  const subs = playSubtitles[playKey] ?? [];
+  /* 外挂字幕：源声明的轨 + 本地导入的轨；默认选 default 轨（无则第一轨），CC 按钮循环 关闭→轨1→轨2… */
+  const [localSub, setLocalSub] = useState<PlaySubtitle | null>(null);
+  useEffect(() => { setLocalSub(null); }, [playKey]);
+  const remoteSubs = playSubtitles[playKey] ?? [];
+  const subs = useMemo(() => (localSub ? [...remoteSubs, localSub] : remoteSubs), [remoteSubs, localSub]);
   const subDefault = subs.length ? Math.max(0, subs.findIndex((s) => s.default)) : -1;
   const [subtitleTrack, setSubtitleTrack] = useState(-1);
   useEffect(() => { setSubtitleTrack(subDefault); }, [playKey, subDefault]);
@@ -221,6 +226,14 @@ export default function Feed({
     if (!subs.length) return;
     setSubtitleTrack((cur) => (cur + 1 >= subs.length ? -1 : cur + 1));
   }, [subs.length]);
+  const importSubtitle = useCallback(async (file?: File) => {
+    if (!file) return;
+    try {
+      const { label, lang, url } = await readSubtitleFile(file);
+      setLocalSub({ label, lang, url, local: true });
+      setSubtitleTrack(remoteSubs.length);
+    } catch { /* 读取失败保持现状 */ }
+  }, [remoteSubs.length]);
   const pickEpisodeFromControls = (ep: number) => {
     if (ep !== curEp) allowInteractivePlayback(ep, proxyRetry);
     pickEp(ep);
@@ -532,7 +545,7 @@ export default function Feed({
 
         <FeedPlayerShellChrome
           videoRef={videoRef} barRef={barRef} playbackClock={playbackClock} danmaku={danmaku}
-          subtitleOn={subtitleTrack >= 0} subtitleLabel={subtitleTrack >= 0 ? subs[subtitleTrack]?.label : undefined} onCycleSubtitle={subs.length ? cycleSubtitle : undefined}
+          subtitleOn={subtitleTrack >= 0} subtitleLabel={subtitleTrack >= 0 ? subs[subtitleTrack]?.label : undefined} hasSubtitleTracks={subs.length > 0} onCycleSubtitle={cycleSubtitle} onImportSubtitle={importSubtitle}
           isDesktop={isDesktop} active={active && !searching} fs={fs} idle={chromeIdle} rotated={rotated} vpLandscape={vpLandscape}
           theater={theater} setTheater={setTheater} fullscreen={fullscreen} controlsLocked={controlsLocked}
           paused={paused} duration={duration} rate={rate} setRate={setRate} effRate={effRate} gestureCue={cue} lockedRate={lockedRate} onUnlockSpeed={unlockSpeed}
