@@ -439,7 +439,8 @@ export function useFeedTouchGestures({
       const rawTotal = duration || videoRef.current?.el()?.duration || 0;
       const total = Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : 0;
       if (!total) return;
-      const target = Math.max(0, Math.min(total, g.base + (dx / g.width) * total));
+      /* 手势拖动按 0.35 倍时长/屏宽换算，一屏横滑约走 35% 时长，便于细调。 */
+      const target = Math.max(0, Math.min(total, g.base + (dx / g.width) * total * 0.35));
       scrubTarget.current = target;
       scrubPreview.set(target / total);
       liveSeek(target);
