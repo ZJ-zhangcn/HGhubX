@@ -93,6 +93,9 @@ export function coverCandidates(src?: string, fallbacks?: readonly string[], raw
 /** 播放列表：经本地协议改写分片地址，规避 CORS 与防盗链。 */
 export const playlist = (url: string) => `${LOCAL}/hls?u=${encodeURIComponent(url)}`;
 
+/** 外挂字幕：经本地协议转发（避开 CORS 与防盗链），返回 WebVTT 文本。 */
+export const subtitle = (url: string) => `${LOCAL}/sub?u=${encodeURIComponent(url)}`;
+
 /* ── 调用封装 ───────────────────────────────────────────── */
 
 const DEBUG_LOG_BATCH_LIMIT = 16;

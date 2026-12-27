@@ -8,6 +8,7 @@ mod hls;
 mod image;
 mod response;
 mod segment;
+mod sub;
 
 use crate::media_range::{respond_body, respond_error, serve_cached_body, serve_segment, MediaBody, MediaProxyDiagnostic};
 use tauri::http::Response;
@@ -17,6 +18,7 @@ pub(crate) use response::fixture_response;
 use hls::load_playlist;
 pub(crate) use hls::rewrite_playlist;
 use image::load_image;
+use sub::load_subtitle;
 pub(crate) use segment::{get_cached_segment, is_cached_segment, load_segment, load_segment_raw, load_segment_raw_with_unwrap};
 use response::PROXIED_IMAGE_CACHE_CONTROL;
 pub(crate) use response::{apply_byte_range, respond, segment_response, PROXIED_MEDIA_CACHE_CONTROL};
@@ -87,7 +89,7 @@ pub(crate) async fn handle_body(path: &str, query: &str, origin: &str, range: Op
         return respond_body(400, "text/plain", MediaBody::Static(b"missing u"), "no-store");
     }
     let started = crate::playback_log::enabled().then(std::time::Instant::now);
-    let route = match path { "/img" => "image", "/hls" => "playlist", "/seg" => "segment_or_key", _ => "unknown" };
+    let route = match path { "/img" => "image", "/hls" => "playlist", "/seg" => "segment_or_key", "/sub" => "subtitle", _ => "unknown" };
     if started.is_some() {
         crate::playback_log::record("proxy.begin", serde_json::json!({"route": route, "resource": crate::playback_log::resource_id(&target)}));
     }
@@ -110,6 +112,10 @@ pub(crate) async fn handle_body(path: &str, query: &str, origin: &str, range: Op
             }
         },
         "/seg" => serve_segment(&target, range, origin, preheat).await,
+        "/sub" => match load_subtitle(&target).await {
+            Ok(bytes) => respond_body(200, "text/vtt; charset=utf-8", MediaBody::Owned(bytes), "no-store"),
+            Err(e) => respond_error(proxy_err_status(&e), e),
+        },
         _ => respond_body(404, "text/plain", MediaBody::Static(b"not found"), "no-store"),
     };
     if let Some(started) = started.filter(|_| crate::playback_log::enabled()) {

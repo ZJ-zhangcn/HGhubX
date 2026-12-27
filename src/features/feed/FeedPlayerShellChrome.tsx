@@ -155,6 +155,9 @@ type Props = {
   toast: (msg: string, icon?: Toast["icon"], tag?: string) => void;
   topTools?: ReactNode;
   danmaku?: DanmakuController;
+  subtitleOn?: boolean;
+  subtitleLabel?: string;
+  onCycleSubtitle?: () => void;
 };
 
 export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
@@ -170,6 +173,7 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
   scrubbing: isScrubbing, scrubPreview, scrub = null, barPct = null, onBarDown, onBarMove, onBarUp,
   pickEp, desktopNext, onNext, lockControls, landscapeVideo = false, enterFs, toggleFull, exitFs,
   onFollow, openTag, openTagMenu, closePanels, pushPage, toast, topTools, danmaku,
+  subtitleOn, subtitleLabel, onCycleSubtitle,
 }: Omit<Props, "clean">) {
   const [danmakuOpen, setDanmakuOpen] = useState(false);
   const { capabilities, lineEpoch, activeSource } = useSourceState();
@@ -393,6 +397,8 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
           onOpenShortcuts={() => window.dispatchEvent(new Event("hg:open-shortcuts"))}
           danmakuOn={danmaku?.enabled}
           onOpenDanmaku={danmaku && kind === "video" ? () => setDanmakuOpen(true) : undefined}
+          subtitleOn={subtitleOn}
+          onCycleSubtitle={kind === "video" && !playbackDisabled ? onCycleSubtitle : undefined}
           onScrubbingChange={onScrubbingChange}
           onToggle={() => videoRef.current?.toggle()}
           onSeek={(t, source) => { videoRef.current?.seek(t, source); playbackClock.publish(t); }}
@@ -583,6 +589,17 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
                   className={`mobile-fs-btn hg-chip shrink-0 rounded-full flex items-center justify-center pressable${danmaku.enabled ? " is-on" : " opacity-75"}`}
                 >
                   <IDanmaku size={16} />
+                </Button>
+              )}
+              {onCycleSubtitle && kind === "video" && !playbackDisabled && (
+                <Button
+                  type="button"
+                  aria-label={tr("player.subtitles")}
+                  aria-pressed={!!subtitleOn}
+                  onClick={() => { triggerHaptic("tap"); onCycleSubtitle(); }}
+                  className={`mobile-fs-btn hg-chip shrink-0 rounded-full flex items-center justify-center px-2 text-[12px] font-bold pressable${subtitleOn ? " is-on" : " opacity-75"}`}
+                >
+                  {subtitleOn ? (subtitleLabel || tr("player.subtitles")) : "CC"}
                 </Button>
               )}
               {!isHidden("fullscreen") && <Button onClick={exitFs} aria-label={tr("feed.exitFullscreen")}

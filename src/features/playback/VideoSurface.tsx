@@ -3,7 +3,8 @@ import { withNativeEngine } from "./native/EngineBoundary";
 import { createPortal } from "react-dom";
 import type Hls from "hls.js";
 import type { ErrorData, Events as HlsEvents, FragBufferedData, ManifestParsedData, MediaAttachingData } from "hls.js";
-import { isIos, isLinuxWebKit, isMobile, isPictureEnhanceSupported, LOCAL, platform } from "../../shared/api/api";
+import { isIos, isLinuxWebKit, isMobile, isPictureEnhanceSupported, LOCAL, platform, subtitle } from "../../shared/api/api";
+import type { PlaySubtitle } from "../../shared/api/types";
 import { PageCoveredContext } from "../../shared/model/pageVisibility";
 import { clearDesktopVideoDimensions, reportDesktopVideoDimensions } from "../../shared/model/portraitDock";
 import { connectNativeMedia, playbackSource, releaseMediaElement } from "./mediaTransport";
@@ -646,6 +647,10 @@ export type VideoSurfaceProps = {
     faceMask?: SuperResolutionTestFaceMask;
   };
   danmaku?: DanmakuCanvasProps;
+  /** 外挂字幕轨（源 playback 返回，宿主已消毒）。 */
+  subtitles?: PlaySubtitle[];
+  /** 当前显示的字幕轨下标；`-1` = 关闭。 */
+  subtitleTrack?: number;
   onToast?: (msg: string, icon?: Toast["icon"], tag?: string) => void;
   onTime?: (t: number) => void;
   onDuration?: (d: number) => void;
@@ -671,7 +676,7 @@ const VideoSurface = forwardRef<VideoHandle, VideoSurfaceProps>(function VideoSu
     volume = 1, rate = 1, ambientGlow = false, pictureEnhancement, balanceVolume = false,
     skipTiming, skipIntroSecs = 0, skipOutroSecs = 0, initialStartTime, initialStartKey, initialStartDuration,
     hlsLevel, onHlsLevelsChange,
-    srTestOptions, danmaku, onToast,
+    srTestOptions, danmaku, subtitles, subtitleTrack = -1, onToast,
     onTime, onDuration, onSize, onPlay, onPlaying, onPause, onWaiting, onSeekWaitResolved, onSeeked, onEnded, onError, onClearError, onClick, className = "",
   },
   ref,
@@ -679,6 +684,15 @@ const VideoSurface = forwardRef<VideoHandle, VideoSurfaceProps>(function VideoSu
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
   const videoRef = useRef<HTMLVideoElement>(null);
+  const trackElsRef = useRef<(HTMLTrackElement | null)[]>([]);
+  /* 外挂字幕：React 渲染 <track>，切换只改 textTracks[i].mode（hls.js 不动这些轨道）。 */
+  useEffect(() => {
+    trackElsRef.current.length = subtitles?.length ?? 0;
+    trackElsRef.current.forEach((el, i) => {
+      const tt = el?.track;
+      if (tt) tt.mode = i === subtitleTrack ? "showing" : "disabled";
+    });
+  }, [subtitles, subtitleTrack, src]);
   const videoElementRefRef = useRef(videoElementRef);
   videoElementRefRef.current = videoElementRef;
   const initializedVideoNodeRef = useRef<HTMLVideoElement | null>(null);
@@ -2298,7 +2312,19 @@ const VideoSurface = forwardRef<VideoHandle, VideoSurfaceProps>(function VideoSu
           if (activity.isActive()) handlePlaybackEnded();
         }}
         onError={handleVideoError}
-      />
+      >
+        {subtitles?.map((t, i) => (
+          <track
+            key={`${t.url}:${i}`}
+            ref={(el) => { trackElsRef.current[i] = el; }}
+            kind="subtitles"
+            label={t.label}
+            srcLang={t.lang}
+            src={subtitle(t.url)}
+            default={i === subtitleTrack}
+          />
+        ))}
+      </video>
       {danmaku && !suspended && (
         <DanmakuCanvas videoRef={videoRef} active={active} {...danmaku} />
       )}

@@ -200,7 +200,7 @@ export default function Feed({
   const episodes = detail?.episodes || [];
   const mainUrl = kind === "post" ? (post?.video_url || "") : (playUrls[playKey] || "");
   const hevcUrl = kind === "post" ? "" : (hevcUrls[playKey] || "");
-  const { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku } = useFeedMediaLoader({
+  const { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku, playSubtitles } = useFeedMediaLoader({
     active, interactiveOnOpen: mode === "context" && curId === videoIds[startIndex],
     mounted, mode, kind, index, effectiveVideoIds, curId, curEp, nextVideoId, episodes,
     accountScope, lineEpoch, activeSourceRev, browserMode: activeSource?.networkMode === "browser", proxyRetry, setProxyRetry, setOriginEpoch, filtering, allowed, blockReason, onBlocked,
@@ -212,6 +212,15 @@ export default function Feed({
     requestDetail, putDetail, putPost, markChecked, setTagError, clearTagError,
     putPlayUrl, putHevcUrl, clearPlayUrl, clearAllPlayUrls, keepOnlyPlayUrl, isPlayUrlFresh, hasPlayUrl, putRelated, isCurrentPlayback, recordPlayStart, hasHistoryFor, resolvePrefetchEp,
   });
+  /* 外挂字幕：默认选 default 轨（无则第一轨），CC 按钮循环 关闭→轨1→轨2… */
+  const subs = playSubtitles[playKey] ?? [];
+  const subDefault = subs.length ? Math.max(0, subs.findIndex((s) => s.default)) : -1;
+  const [subtitleTrack, setSubtitleTrack] = useState(-1);
+  useEffect(() => { setSubtitleTrack(subDefault); }, [playKey, subDefault]);
+  const cycleSubtitle = useCallback(() => {
+    if (!subs.length) return;
+    setSubtitleTrack((cur) => (cur + 1 >= subs.length ? -1 : cur + 1));
+  }, [subs.length]);
   const pickEpisodeFromControls = (ep: number) => {
     if (ep !== curEp) allowInteractivePlayback(ep, proxyRetry);
     pickEp(ep);
@@ -451,7 +460,7 @@ export default function Feed({
                       <div ref={zoomStageRef} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, transform: isDesktop || (activeZoom.s === 1 && activeZoom.x === 0 && activeZoom.y === 0) ? undefined : `translate3d(${activeZoom.x}px, ${activeZoom.y}px, 0) scale(${activeZoom.s})`, transformOrigin: "center center", transition: isDesktop || pinchRef.current || zoom.g ? "none" : "transform .18s ease-out" }}>
                         <VideoSurface ref={videoRef} src={playUrl} preferDirect={preferDirect} preferFlv={preferFlv} poster={posterUrl} autoPlay active={mediaActive} reportPortraitDock={isDesktop} backgroundPlay={prefs.backgroundPlay} muted={muted} balanceVolume={prefs.balanceVolume}
                           hlsLevel={quality.plan.hlsLevel} onHlsLevelsChange={quality.setHlsLevels}
-                          pictureEnhancement={pictureEnhancement} srTestOptions={srTestOptions} danmaku={danmaku.canvasProps} onToast={toast}
+                          pictureEnhancement={pictureEnhancement} srTestOptions={srTestOptions} danmaku={danmaku.canvasProps} subtitles={subs} subtitleTrack={subtitleTrack} onToast={toast}
                           skipTiming={kind === "video" ? (autoNextEpisode && nextEpisodeNum !== undefined ? "both" : "intro") : undefined}
                           skipIntroSecs={prefs.skipIntroSecs} skipOutroSecs={prefs.skipOutroSecs}
                           initialStartTime={initialStart?.time} initialStartKey={initialStart?.key} initialStartDuration={initialStart?.duration}
@@ -523,6 +532,7 @@ export default function Feed({
 
         <FeedPlayerShellChrome
           videoRef={videoRef} barRef={barRef} playbackClock={playbackClock} danmaku={danmaku}
+          subtitleOn={subtitleTrack >= 0} subtitleLabel={subtitleTrack >= 0 ? subs[subtitleTrack]?.label : undefined} onCycleSubtitle={subs.length ? cycleSubtitle : undefined}
           isDesktop={isDesktop} active={active && !searching} fs={fs} idle={chromeIdle} rotated={rotated} vpLandscape={vpLandscape}
           theater={theater} setTheater={setTheater} fullscreen={fullscreen} controlsLocked={controlsLocked}
           paused={paused} duration={duration} rate={rate} setRate={setRate} effRate={effRate} gestureCue={cue} lockedRate={lockedRate} onUnlockSpeed={unlockSpeed}

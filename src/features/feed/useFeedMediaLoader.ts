@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 import { api, logLine } from "../../shared/api/api";
-import type { Detail, Episode, PlayDanmakuSource, PlayInfo, PlayQuality, Post, VideoCard } from "../../shared/api/types";
+import type { Detail, Episode, PlayDanmakuSource, PlayInfo, PlayQuality, PlaySubtitle, Post, VideoCard } from "../../shared/api/types";
 import { useSourceState } from "../../shared/model/store";
 import { useDanmakuSession } from "../danmaku/useDanmakuSession";
 import { tracePlayback } from "../../shared/diagnostics/playbackDiagnostics";
@@ -164,6 +164,7 @@ export function useFeedMediaLoader({
   const playQualitiesRef = useRef(playQualities);
   playQualitiesRef.current = playQualities;
   const [playDanmaku, setPlayDanmaku] = useState<Record<string, PlayDanmakuSource>>({});
+  const [playSubtitles, setPlaySubtitles] = useState<Record<string, PlaySubtitle[]>>({});
   const resolvedQualitiesRef = useRef(new Map<string, PlayQuality[]>());
   const activePlayKeyRef = useRef(playKey);
   activePlayKeyRef.current = playKey;
@@ -471,6 +472,17 @@ export function useFeedMediaLoader({
         if (info?.danmaku) {
           setPlayDanmaku((prev) => ({ ...prev, [playKey]: info.danmaku! }));
         }
+        if (Array.isArray(info?.subtitles) && info.subtitles.length) {
+          const subs = info.subtitles;
+          setPlaySubtitles((prev) => ({ ...prev, [playKey]: subs }));
+        } else {
+          setPlaySubtitles((prev) => {
+            if (!(playKey in prev)) return prev;
+            const next = { ...prev };
+            delete next[playKey];
+            return next;
+          });
+        }
         recordPlayStart(curId, curEp, info?.isLive ? 0 : info?.duration);
       })
       .catch((e) => {
@@ -553,5 +565,5 @@ export function useFeedMediaLoader({
     playDanmaku: playDanmaku[playKey],
   });
 
-  return { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku };
+  return { currentEpisode, nextEpisodeNum, retryStream, retryStreamInteractive, allowInteractivePlayback, handleStreamError, markStreamHealthy, playQualities, danmaku, playSubtitles };
 }

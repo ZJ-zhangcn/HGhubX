@@ -1009,7 +1009,7 @@ pub fn run() {
                     let resource = url::form_urlencoded::parse(query.as_bytes())
                         .find(|(key, _)| key == "u")
                         .map(|(_, value)| playback_log::resource_id(&value));
-                    let route = match path.as_str() { "/hls" => "playlist", "/seg" => "segment_or_key", "/img" => "image", _ => "unknown" };
+                    let route = match path.as_str() { "/hls" => "playlist", "/seg" => "segment_or_key", "/img" => "image", "/sub" => "subtitle", _ => "unknown" };
                     let origin_kind = match request_origin.as_deref() { None => "missing", Some("null") => "null", Some(origin) if allowed_frontend_origin(origin) => "app", _ => "other" };
                     playback_log::record("protocol.request", serde_json::json!({"resource": resource, "route": route, "method": method, "range": log_range, "origin_kind": origin_kind}));
                 }

@@ -2589,6 +2589,55 @@ pub(crate) fn normalize_play_info(info: &mut Value) {
             obj.insert("danmaku".into(), clean);
         }
     }
+    if let Some(raw_subtitles) = obj.remove("subtitles") {
+        if let Some(clean) = sanitize_subtitle_tracks(&raw_subtitles) {
+            obj.insert("subtitles".into(), clean);
+        }
+    }
+}
+
+/// Sanitize plugin-declared external subtitle tracks (`[{lang,label,url,default}]`).
+///
+/// 最多 8 轨；`url` 必须是上游 https 地址；`label`/`lang` 截断并剔除控制字符与尖括号；
+/// 空列表整体丢弃，避免前端拿到空数组还要判空。
+fn sanitize_subtitle_tracks(raw: &Value) -> Option<Value> {
+    let items = raw.as_array()?;
+    let mut out: Vec<Value> = Vec::new();
+    for item in items.iter().take(8) {
+        let Some(map) = item.as_object() else { continue };
+        let Some(url) = map
+            .get("url")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|u| u.starts_with("https://"))
+        else {
+            continue;
+        };
+        let label = map
+            .get("label")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.chars().count() <= 32 && !s.contains('<') && !s.contains('>'))
+            .unwrap_or("字幕");
+        let lang = map
+            .get("lang")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.len() <= 16 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+            .unwrap_or("und");
+        if out.iter().any(|t| t.get("url").and_then(Value::as_str) == Some(url)) {
+            continue;
+        }
+        let mut clean = serde_json::Map::new();
+        clean.insert("url".into(), Value::String(url.to_string()));
+        clean.insert("label".into(), Value::String(label.to_string()));
+        clean.insert("lang".into(), Value::String(lang.to_string()));
+        if map.get("default").and_then(Value::as_bool) == Some(true) {
+            clean.insert("default".into(), Value::Bool(true));
+        }
+        out.push(Value::Object(clean));
+    }
+    (!out.is_empty()).then_some(Value::Array(out))
 }
 
 #[cfg(test)]

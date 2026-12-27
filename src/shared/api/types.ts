@@ -112,6 +112,17 @@ export type PlayDanmakuSource =
   | DanmakuItem[]
   | { url?: string; headers?: PlayHeaders; items?: DanmakuItem[] };
 
+/** 外挂字幕轨（由源 `playback()` 返回，宿主已消毒；WebVTT）。 */
+export type PlaySubtitle = {
+  /** 语言码（`zh` / `en` / `und`）。 */
+  lang: string;
+  /** 展示名。 */
+  label: string;
+  /** 上游 https WebVTT 地址（勿写本地协议前缀）。 */
+  url: string;
+  default?: boolean;
+};
+
 export type DanmakuServer = {
   id: string;
   name: string;
@@ -168,6 +179,7 @@ export type PlayInfo = {
   qualities?: PlayQuality[];
   headers?: PlayHeaders;
   danmaku?: PlayDanmakuSource;
+  subtitles?: PlaySubtitle[];
 };
 
 export type RankItem = {

@@ -88,6 +88,8 @@ type Props = {
   onOpenShortcuts?: () => void;
   danmakuOn?: boolean;
   onOpenDanmaku?: () => void;
+  subtitleOn?: boolean;
+  onCycleSubtitle?: () => void;
 };
 
 const formatClock = (s: number) => fmtTime(Math.max(0, s || 0)).padStart(5, "0");
@@ -528,6 +530,7 @@ const PlayerControls = memo(function PlayerControls({
   qualityOptions, activeQuality = null, qualityMode, qualityPillLabel, onSelectQuality, quickLines, onMenuOpenChange,
   onToggle, onSeek, onSeekInteraction, onScrubbingChange, onRate, onMute, onVolume, onLock, onTheater, onPortraitDock, onTogglePip, onFullscreen,
   tracks, onNext, onReplay, onToggleSwipe, onToggleQuality, onOpenLines, onOpenShortcuts, danmakuOn = false, onOpenDanmaku,
+  subtitleOn = false, onCycleSubtitle,
 }: Props) {
   const [openMenu, setOpenMenu] = useState<"speed" | "quality" | "line" | "sleep" | "more" | null>(null);
   const [narrowBar, setNarrowBar] = useState(false);
@@ -680,6 +683,17 @@ const PlayerControls = memo(function PlayerControls({
             onClick={onOpenDanmaku}
           >
             <IDanmaku size={18} strokeWidth={1.7} />
+          </Button>
+        )}
+        {onCycleSubtitle && (
+          <Button
+            className={`player-control ${subtitleOn ? "is-on" : ""}`}
+            aria-label={tr("player.subtitles")}
+            aria-pressed={subtitleOn}
+            data-tooltip={tr("player.subtitles")}
+            onClick={onCycleSubtitle}
+          >
+            CC
           </Button>
         )}
         {hasDynamicQualities ? (
