@@ -37,6 +37,7 @@ import { requestAndroidNotificationPermission } from "../playback/mediaSession";
 import { isNativePipSupported } from "../playback/nativePip";
 import { PLAYBACK_RATES } from "../playback/playbackRates";
 import { PictureEnhanceSetting } from "../playback/PictureEnhanceSetting";
+import { AutoplaySetting } from "../playback/AutoplaySetting";
 import SkipIntroOutroSetting from "./SkipIntroOutroSetting";
 import SleepTimerSetting from "./SleepTimerSetting";
 import DanmakuSettings from "../danmaku/DanmakuSettings";
@@ -48,6 +49,7 @@ import { IBack, IBold, IBoltF, IBroom, IChevR, IClock, ICompress, IDesignSpec, I
 import { formatLocaleOptionSummary, getLocaleMeta, N_, tr, trDynamic, useLocale } from "../../shared/i18n";
 import LanguageSettings from "./LanguageSettings";
 import { SourceSelect } from "../../shared/ui/SourceSelect";
+import { useDelayedUnmount } from "../../shared/ui/hooks/useDelayedUnmount";
 import { matchSettingGroups, SETTING_CLUSTERS, SETTING_GROUP_TITLES, type SettingGroup } from "./settingsSearch";
 
 const LinePicker = lazy(() => import("./LinePicker"));
@@ -98,22 +100,6 @@ function summaryReader<T>(load: () => Promise<T>, apply: (value: T) => void, fai
   };
   read.reset = () => { latest = undefined; };
   return read;
-}
-
-function useDelayedUnmount(open: boolean): boolean {
-  const [rendered, setRendered] = useState(open);
-  useEffect(() => {
-    if (open) {
-      setRendered(true);
-      return;
-    }
-    if (!rendered) return;
-    const reduced = typeof window !== "undefined"
-      && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setRendered(false), reduced ? 0 : 220);
-    return () => window.clearTimeout(timer);
-  }, [open, rendered]);
-  return open || rendered;
 }
 
 /** On narrow mobile phones, 4–5 option labels like "Categories" or "Unlimited" clip inside equal-width segmented tracks; use wrapping 44px filter pills instead. */
@@ -231,6 +217,8 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
   const [lanGroupVisited, setLanGroupVisited] = useState(false);
   const [networkGroupVisited, setNetworkGroupVisited] = useState(false);
   const sourceMounted = useDelayedUnmount(sourceOpen);
+  const cookieManagerMounted = useDelayedUnmount(cookieManagerOpen);
+  const lanMounted = useDelayedUnmount(lanOpen);
   useEffect(() => {
     if (lineOpen) setLineVisited(true);
   }, [lineOpen]);
@@ -946,6 +934,7 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
               </div>
               <Toggle desktop on={preferHevc} onChange={setPreferHevc} label={tr("feed.preferHd")} />
             </div>
+            <AutoplaySetting />
             <EngineChoice />
             <div className="ios-settings-row">
               <span className="ios-setting-icon"><IHeadphones size={16} /></span>
@@ -1454,7 +1443,7 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
         active={!covered && !about && !agreementOpen && !clearOpen && !clearLogOpen && !cookieManagerOpen && !lineOpen && !sourceOpen && !lanOpen && diagReport === null}
       />
 
-      {cookieManagerOpen && (
+      {cookieManagerMounted && (
         <Suspense fallback={null}>
           <SiteCookieManagerModal
             open={cookieManagerOpen}
@@ -1483,7 +1472,7 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
           />
         </Suspense>
       )}
-      {!wideDesktop && lanOpen && (
+      {!wideDesktop && lanMounted && (
         <Suspense fallback={null}>
           <LanInterconnect
             open={lanOpen}
