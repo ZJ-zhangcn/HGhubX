@@ -17,6 +17,7 @@ Feed 负责列表播放页的条目位置、详情/帖子读取、标签门、�
   [`useFeedViewport.ts`](../../src/features/feed/useFeedViewport.ts)、
   [`useFeedTouchGestures.ts`](../../src/features/feed/useFeedTouchGestures.ts)、
   [`scrubPreviewStore.tsx`](../../src/features/feed/scrubPreviewStore.tsx)、
+  [`useFeedSubtitles.ts`](../../src/features/feed/useFeedSubtitles.ts)（外挂字幕轨与缩略图 VTT 预览）、
   [`feedCache.ts`](../../src/features/feed/feedCache.ts)、
   [`useFeedActions.ts`](../../src/features/feed/useFeedActions.ts)、
   [`useFeedKeyboard.ts`](../../src/features/feed/useFeedKeyboard.ts)、

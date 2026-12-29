@@ -8,7 +8,6 @@ mod hls;
 mod image;
 mod response;
 mod segment;
-mod sub;
 
 use crate::media_range::{respond_body, respond_error, serve_cached_body, serve_segment, MediaBody, MediaProxyDiagnostic};
 use tauri::http::Response;
@@ -18,7 +17,6 @@ pub(crate) use response::fixture_response;
 use hls::load_playlist;
 pub(crate) use hls::rewrite_playlist;
 use image::load_image;
-use sub::load_subtitle;
 pub(crate) use segment::{get_cached_segment, is_cached_segment, load_segment, load_segment_raw, load_segment_raw_with_unwrap};
 use response::PROXIED_IMAGE_CACHE_CONTROL;
 pub(crate) use response::{apply_byte_range, respond, segment_response, PROXIED_MEDIA_CACHE_CONTROL};
@@ -112,10 +110,7 @@ pub(crate) async fn handle_body(path: &str, query: &str, origin: &str, range: Op
             }
         },
         "/seg" => serve_segment(&target, range, origin, preheat).await,
-        "/sub" => match load_subtitle(&target).await {
-            Ok(bytes) => respond_body(200, "text/vtt; charset=utf-8", MediaBody::Owned(bytes), "no-store"),
-            Err(e) => respond_error(proxy_err_status(&e), e),
-        },
+        "/sub" => crate::media_sub::respond_subtitle(&target).await,
         _ => respond_body(404, "text/plain", MediaBody::Static(b"not found"), "no-store"),
     };
     if let Some(started) = started.filter(|_| crate::playback_log::enabled()) {

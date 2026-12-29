@@ -2663,3 +2663,53 @@ pub(crate) fn has_play_url(info: &Value) -> bool {
                 })
             })
 }
+
+
+/// 外挂字幕轨与缩略图 VTT 的清洗，归属 `normalize_play_info` 所在文件。
+#[cfg(test)]
+mod subtitle_sanitize_tests {
+    use super::normalize_play_info;
+    use serde_json::json;
+
+    #[test]
+    fn subtitle_tracks_are_sanitized() {
+        let mut info = json!({
+            "video_url": "https://cdn.example/a.m3u8",
+            "subtitles": [
+                { "lang": "zh", "label": "中文", "url": "https://cdn.example/zh.vtt", "default": true },
+                { "lang": "en", "label": "<bad>", "url": "http://insecure.example/en.vtt" },
+                { "lang": "ja", "label": "日本語", "url": "https://cdn.example/ja.vtt" },
+                { "lang": "zh", "label": "dup", "url": "https://cdn.example/zh.vtt" }
+            ]
+        });
+        normalize_play_info(&mut info);
+        let tracks = info["subtitles"].as_array().expect("subtitles kept");
+        assert_eq!(tracks.len(), 2);
+        assert_eq!(tracks[0]["label"], "中文");
+        assert_eq!(tracks[0]["default"], true);
+        assert_eq!(tracks[1]["lang"], "ja");
+        assert!(tracks[1].get("default").is_none());
+    }
+
+    #[test]
+    fn empty_subtitle_tracks_are_dropped() {
+        let mut info = json!({ "video_url": "https://cdn.example/a.m3u8", "subtitles": [] });
+        normalize_play_info(&mut info);
+        assert!(info.get("subtitles").is_none());
+    }
+
+    #[test]
+    fn thumbnails_must_be_https() {
+        let mut info = json!({ "video_url": "https://cdn.example/a.m3u8", "thumbnails": "https://cdn.example/t.vtt" });
+        normalize_play_info(&mut info);
+        assert_eq!(info["thumbnails"], "https://cdn.example/t.vtt");
+
+        let mut bad = json!({ "video_url": "https://cdn.example/a.m3u8", "thumbnails": "http://cdn.example/t.vtt" });
+        normalize_play_info(&mut bad);
+        assert!(bad.get("thumbnails").is_none());
+
+        let mut ctl = json!({ "video_url": "https://cdn.example/a.m3u8", "thumbnails": "https://cdn.example/t.vtt\n" });
+        normalize_play_info(&mut ctl);
+        assert!(ctl.get("thumbnails").is_none());
+    }
+}
