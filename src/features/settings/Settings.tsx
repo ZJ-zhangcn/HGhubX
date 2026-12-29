@@ -1,6 +1,6 @@
 import { Button, SegmentedControl, TextArea } from "../../shared/ui/ios/controls";
 import { Loader } from "../../shared/ui/ios/effects";
-import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, APP_VERSION, hostOf, isMobile, isPictureEnhanceSupported, logLine, platform, type CacheStatsReport } from "../../shared/api/api";
 import { formatUserError } from "../../shared/api/errorFormat";
 import { useAccount, useHistory, useNavigationStack, usePreferences, useSourceState, useToast } from "../../shared/model/store";
@@ -149,6 +149,18 @@ function SettingsOptionPicker({
   );
 }
 
+/** Isolated 1 Hz sleep timer summary so Settings does not re-render every second during countdown. */
+const PlaybackSummaryLine = memo(function PlaybackSummaryLine({ baseSummary }: { baseSummary: string }) {
+  const sleepTimer = useSleepTimer();
+  const sleepPrefix = sleepTimer.mode === "countdown"
+    ? `${tr("sleepTimer.title")} ${formatSleepRemaining(sleepTimer.remainingMs)}`
+    : sleepTimer.mode === "episode"
+      ? `${tr("sleepTimer.title")} · ${tr("sleepTimer.afterEpisodeShort")}`
+      : "";
+  const text = [sleepPrefix, baseSummary].filter(Boolean).join(" · ");
+  return text ? <>{text}</> : null;
+});
+
 /* 独立设置页：由桌面侧栏或移动端「我的」进入。 */
 export default function Settings({ onBack, wide, initialSection }: { onBack?: () => void; wide: boolean; initialSection?: "content" }) {
   const covered = useContext(PageCoveredContext);
@@ -156,7 +168,6 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
   const deferSummaries = isMobile && (entering || covered);
   const locale = useLocale();
   const hapticLevel = useHapticLevel();
-  const sleepTimer = useSleepTimer();
   const boldText = useBoldText();
   const {
     theme, themePreference, setTheme,
@@ -248,7 +259,6 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollRafRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const railJumpUntil = useRef(0);
   const masterDetailRef = useRef(masterDetail);
   masterDetailRef.current = masterDetail;
 
@@ -326,7 +336,6 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
       scrollRef.current?.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
-    railJumpUntil.current = Date.now() + 450;
     const frame = requestAnimationFrame(() => {
       const target = contentRef.current?.querySelector<HTMLElement>(`#settings-${initialGroup}`);
       target?.scrollIntoView({ block: "start", behavior: "instant" });
@@ -442,11 +451,6 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
   const hasBalanceVolume = isBalanceVolumeSupported();
   const hasAutoPip = isNativePipSupported();
   const playbackSummary = [
-    sleepTimer.mode === "countdown"
-      ? `${tr("sleepTimer.title")} ${formatSleepRemaining(sleepTimer.remainingMs)}`
-      : sleepTimer.mode === "episode"
-        ? `${tr("sleepTimer.title")} · ${tr("sleepTimer.afterEpisodeShort")}`
-        : false,
     playbackRate !== 1 && tr("feed.speedXWithValue", playbackRate),
     preferHevc && tr("feed.preferHd"),
     backgroundPlay && tr("settings.backgroundPlay"),
@@ -621,7 +625,6 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
       return;
     }
     setOpenGroups((previous) => (previous.has(group) ? previous : new Set(previous).add(group)));
-    railJumpUntil.current = Date.now() + 650;
     requestAnimationFrame(() => {
       const target = contentRef.current?.querySelector<HTMLElement>(`#settings-${group}`);
       const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -647,43 +650,6 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
         scrolledRef.current = nextScrolled;
         setScrolled(nextScrolled);
       }
-      if (masterDetailRef.current || !showRail || !visibleGroups.length || Date.now() < railJumpUntil.current) return;
-      const scrollerTop = scroller.getBoundingClientRect().top;
-      const viewportH = scroller.clientHeight;
-      const maxScroll = Math.max(0, scroller.scrollHeight - viewportH);
-      if (scroller.scrollTop <= 4) {
-        const first = visibleGroups[0];
-        setActiveGroup((previous) => (previous === first ? previous : first));
-        return;
-      }
-      const bandBottom = Math.min(440, Math.max(180, viewportH * 0.55));
-      const entries: { group: SettingGroup; top: number; bottom: number }[] = [];
-      for (const group of visibleGroups) {
-        const el = contentRef.current?.querySelector<HTMLElement>(`#settings-${group}`);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        entries.push({ group, top: rect.top - scrollerTop, bottom: rect.bottom - scrollerTop });
-      }
-      if (!entries.length) return;
-      let current: SettingGroup = entries[0].group;
-      let bestOverlap = -1;
-      for (const entry of entries) {
-        const overlap = Math.max(0, Math.min(entry.bottom, bandBottom) - Math.max(entry.top, 0));
-        if (overlap > bestOverlap) {
-          bestOverlap = overlap;
-          current = entry.group;
-        }
-      }
-      if (bestOverlap <= 0) {
-        for (const entry of entries) {
-          if (entry.top <= bandBottom) current = entry.group;
-        }
-      }
-      if (maxScroll > 16 && scroller.scrollTop >= maxScroll - 6) {
-        const visibleOpen = entries.filter((entry) => openGroups.has(entry.group) && entry.bottom > 0 && entry.top < viewportH);
-        current = visibleOpen.length > 0 ? visibleOpen[visibleOpen.length - 1].group : entries[entries.length - 1].group;
-      }
-      setActiveGroup((previous) => (previous === current ? previous : current));
     });
   };
 
@@ -898,7 +864,7 @@ export default function Settings({ onBack, wide, initialSection }: { onBack?: ()
             <LanguageSettings open={isGroupVisible("general")} />
           </>, clustered);
       case "playback":
-        return section("playback", playbackSummary, () => <>
+        return section("playback", <PlaybackSummaryLine baseSummary={playbackSummary} />, () => <>
             <div className="ios-settings-subhead">
               <span className="ios-setting-icon" aria-hidden="true"><IClock size={16} /></span>
               <span>{tr("settings.subhead.playbackCore")}</span>
