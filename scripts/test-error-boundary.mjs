@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,7 +14,7 @@ try {
   vite = await createServer({ root, server: { host: "127.0.0.1", port: await allocLoopbackPort(), strictPort: false } });
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
-  browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable() });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 
   const pageErrors = [];

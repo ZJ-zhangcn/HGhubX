@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ORIGIN = "http://127.0.0.1:34789/fixture-capability";
@@ -29,13 +30,7 @@ try {
   vite = await createServer({ root, cacheDir: join(root, "node_modules/.vite-ios-native"), resolve: { alias: [{ find: /^hls\.js$/, replacement: join(root, "tests/ios-native-hls.ts") }] }, server: { host: "127.0.0.1", port: await allocLoopbackPort(), strictPort: false } });
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
-  let executablePath = process.env.BROWSER_EXECUTABLE;
-  if (!executablePath) {
-    for (const candidate of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]) {
-      if (await access(candidate).then(() => true, () => false)) { executablePath = candidate; break; }
-    }
-  }
-  browser = await chromium.launch({ headless: true, executablePath });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable() });
 
   async function open(component, { platform = "ios", supported = false, src = UPSTREAM, hold = false, fail = false, autoPlay = true } = {}) {
     const context = await browser.newContext({ userAgent: agents[platform] });

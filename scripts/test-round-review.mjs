@@ -4,16 +4,11 @@ import { access, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = join(root, "test-results", "round-review");
-let browserExecutable = process.env.BROWSER_EXECUTABLE;
-if (!browserExecutable) {
-  for (const candidate of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]) {
-    if (await access(candidate).then(() => true, () => false)) { browserExecutable = candidate; break; }
-  }
-}
-if (!browserExecutable) browserExecutable = chromium.executablePath();
+const browserExecutable = (await resolveBrowserExecutable()) ?? chromium.executablePath();
 const scripts = [
   "test-inplace-search-back.mjs",
   "test-network-settings.mjs",

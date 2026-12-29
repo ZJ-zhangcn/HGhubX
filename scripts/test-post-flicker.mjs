@@ -8,6 +8,7 @@ import { createServer as createHttpServer } from "node:http";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 
 // issue #165 回归：帖子详情的线路/代理事件不得清空已显示内容。
 //   契约 1：hg:line-changed / hg:proxy-changed 后正文与滚动位置保留、不出现整页 Loader、
@@ -59,7 +60,7 @@ try {
   vite = await createServer({ root, server: { host: "127.0.0.1", port: await allocLoopbackPort(), strictPort: false } });
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
-  browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined, args: ["--autoplay-policy=no-user-gesture-required"] });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable(), args: ["--autoplay-policy=no-user-gesture-required"] });
   page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

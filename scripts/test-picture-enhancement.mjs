@@ -4,6 +4,7 @@ import { access } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 
@@ -45,13 +46,7 @@ try {
   vite = await createServer({ root, cacheDir: join(root, "node_modules/.vite-picture-enhancement"), server: { host: "127.0.0.1", port: await allocLoopbackPort(), strictPort: false } });
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
-  let executablePath = process.env.BROWSER_EXECUTABLE;
-  if (!executablePath) {
-    for (const candidate of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]) {
-      if (await access(candidate).then(() => true, () => false)) { executablePath = candidate; break; }
-    }
-  }
-  browser = await chromium.launch({ headless: true, executablePath });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable() });
 
   // 1. Linux WebKitGTK hides PictureEnhanceSetting; Chromium/Windows shows it.
   {

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const bootScript = (await readFile(new URL("../index.html", import.meta.url), "utf8"))
@@ -28,7 +29,7 @@ try {
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
   const html = await vite.transformIndexHtml("/tests/storage-migration.html", fixtureHtml);
-  browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable() });
 
   async function open(seed, failure = "") {
     const context = await browser.newContext();

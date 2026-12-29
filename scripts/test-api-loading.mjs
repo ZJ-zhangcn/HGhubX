@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const output = join(root, "test-results", "api-loading", new Date().toISOString().replace(/[:.]/g, "-"));
@@ -16,7 +17,7 @@ try {
   vite = await createServer({ root, server: { host: "127.0.0.1", port: await allocLoopbackPort(), strictPort: false } });
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
-  browser = await chromium.launch({ headless: true, executablePath: process.env.BROWSER_EXECUTABLE || undefined });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable() });
   page = await browser.newPage({ viewport: { width: 1100, height: 1200 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

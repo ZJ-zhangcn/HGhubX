@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 import { installFixture } from "./fixtures/app-ui.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -108,15 +109,9 @@ try {
   vite = await createServer({ root, server: { host: "127.0.0.1", port: await allocLoopbackPort(), strictPort: false } });
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
-  let executablePath = process.env.BROWSER_EXECUTABLE;
-  if (!executablePath) {
-    for (const candidate of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]) {
-      if (await access(candidate).then(() => true, () => false)) { executablePath = candidate; break; }
-    }
-  }
   browser = await chromium.launch({
     headless: true,
-    executablePath,
+    executablePath: await resolveBrowserExecutable(),
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
 

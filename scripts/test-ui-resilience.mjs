@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { access } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 import { installFixture } from "./fixtures/app-ui.mjs";
 
 // Permanent 1-to-1 regression for Milestone 3 UI/UX & state resilience contracts:
@@ -17,19 +17,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 let vite;
 let browser;
 
-async function findBrowser() {
-  if (process.env.BROWSER_EXECUTABLE) return process.env.BROWSER_EXECUTABLE;
-  for (const candidate of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/local/bin/chromium"]) {
-    if (await access(candidate).then(() => true, () => false)) return candidate;
-  }
-  return undefined;
-}
-
 try {
   vite = await createServer({ root, server: { host: "127.0.0.1", port: await allocLoopbackPort(), strictPort: false } });
   await vite.listen();
   const origin = vite.resolvedUrls.local[0];
-  browser = await chromium.launch({ headless: true, executablePath: await findBrowser() });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable() });
 
   const page = await browser.newPage({
     viewport: { width: 1024, height: 800 },

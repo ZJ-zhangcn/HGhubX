@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 import { installTvFixture } from "../tests/tv-remote-fixture.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -184,13 +185,7 @@ try {
   });
   await vite.listen();
   origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
-  let executablePath = process.env.BROWSER_EXECUTABLE;
-  if (!executablePath) {
-    for (const candidate of ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"]) {
-      if (await access(candidate).then(() => true, () => false)) { executablePath = candidate; break; }
-    }
-  }
-  browser = await chromium.launch({ headless: true, executablePath: executablePath || chromium.executablePath() });
+  browser = await chromium.launch({ headless: true, executablePath: await resolveBrowserExecutable() });
 
   // 1. TvApp removeDemoOffline error banner + clear on activeSource change
   {

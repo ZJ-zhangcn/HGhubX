@@ -3,6 +3,7 @@ import path from "node:path";
 import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { resolveBrowserExecutable } from "./fixtures/browser.mjs";
 import { createServer } from "vite";
 import { allocLoopbackPort } from "./fixtures/vite-port.mjs";
 
@@ -19,7 +20,7 @@ try {
   await vite.listen();
   browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.BROWSER_EXECUTABLE || undefined,
+    executablePath: await resolveBrowserExecutable(),
     args: ["--no-sandbox", "--disable-dev-shm-usage"],
   });
   const context = await browser.newContext({
