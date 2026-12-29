@@ -47,8 +47,11 @@ export function ScrubTimePill({ previewStore, fallbackPct = null, duration, thum
   if (pct === null) return null;
   const cue = thumbnails?.length ? pickThumbCue(thumbnails, pct * (duration || 0)) : null;
   const scale = cue ? Math.min(1, 160 / cue.w) : 1;
+  /* 跟着手指走，但左右各留半宽不贴出屏幕；无缩略图时按时间胶囊的半宽估算。 */
+  const half = Math.round((cue ? cue.w * scale : 120) / 2);
   return (
-    <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 flex flex-col items-center pointer-events-none elev-2">
+    <div className="absolute bottom-full mb-2 flex flex-col items-center pointer-events-none elev-2"
+      style={{ left: `clamp(${half}px, ${pct * 100}%, calc(100% - ${half}px))`, transform: "translateX(-50%)" }}>
       {cue && (
         <div className="mb-1 rounded-lg overflow-hidden shadow-lg" style={{ width: Math.round(cue.w * scale), height: Math.round(cue.h * scale), position: "relative", background: "#000" }}>
           <img

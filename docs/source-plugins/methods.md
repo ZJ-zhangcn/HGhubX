@@ -91,7 +91,7 @@ JSON 包校验要求 `capabilities.search` 为 `true`，并二选一满足：①
   **播放会话 Cookie**：如果取播放地址时还要建立会话，在同一次 `playback()` 里用 `host.fetch` 或 `host.fetchAsync` 发起原生 HTTPS 请求，等待成功响应后返回播放 URL 即可。宿主从业务源允许的响应中读取新下发的 `Set-Cookie`，仅在其协议、主机、端口及 Cookie 路径和有效期匹配时，供对应的媒体请求使用。主清单、子清单、分片和 Range 均适用；跨域 CDN、封面和其他播放不会借用此会话。不要把 Cookie 放进返回值、URL 或插件存储。仅在 `detail()` 中请求、读取浏览器 Cookie 或复用上次播放地址，均不会建立本次媒体会话。
   声明 `capabilities.playback.mp4` 提供 MP4 等直链时，上游建议支持标准 HTTP `Range` 请求以便拖动与分段加载；
   声明 `capabilities.playback.danmaku: true` 时，`PlayInfo` 可额外返回可选 `danmaku`：支持 `https://` 地址字符串、`{ url, headers?, format? }` 对象（`headers` 沿用同一白名单清洗）、`{ items }` 对象或非空弹幕条目数组；
-  `capabilities.playback.subtitles` 为保留字段，当前客户端暂未消费外挂字幕。
+  `PlayInfo` 可额外返回可选 `subtitles`（最多 8 项；每项 `{ lang?, label?, url, default? }`：`url` 须为上游 `https://` 地址，`lang` 至多 16 位 `[A-Za-z0-9_-]` 缺省 `und`，`label` 至多 32 字符且不含 `<>` 缺省「字幕」，重复 `url` 只留首条，无有效条目时宿主整体丢弃）与可选 `thumbnails`（单个上游 `https://` 地址、≤512 字节、不含控制字符，指向 WebVTT 缩略图轨，cue 体为雪碧图地址加 `#xywh=x,y,w,h`，相对地址按 VTT 地址补全；不合规值被宿主丢弃）。`subtitles` 由客户端经本地 `/sub` 路由取文本（单份上限 2 MiB，按 `text/vtt` 返回），默认选中 `default: true` 的轨，用户可在播放器切轨或导入本地 `.vtt`/`.srt`；`thumbnails` 用于进度条拖动预览，缺省时客户端退化为实时取帧。`capabilities.playback.subtitles` 仅作声明位，宿主按上述字段消费、不校验该布尔值。
   不要把本机代理地址、凭据或内部请求写入日志。
 
 #### 核心对象最小返回示例

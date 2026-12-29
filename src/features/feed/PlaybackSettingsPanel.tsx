@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Button, Input, SegmentedControl, Surface } from "../../shared/ui/ios/controls";
 import { Toggle } from "../../shared/ui/ui";
 import {
@@ -76,6 +76,11 @@ export type PlaybackSettingsPanelProps = {
   onOpenHandoff?: () => void;
   danmakuOn?: boolean;
   onOpenDanmaku?: () => void;
+  subtitleOn?: boolean;
+  subtitleLabel?: string;
+  onCycleSubtitle?: () => void;
+  /** 本地字幕文件导入（.vtt/.srt）。 */
+  onImportSubtitle?: (file?: File) => void;
   onClose: () => void;
 };
 
@@ -90,9 +95,10 @@ export function PlaybackSettingsPanel({
   canEpisodes = false, onOpenEpisodes,
   canLines = false, onOpenLines,
   onReplay, onEnterPip, fs = false, fullscreenHidden = false, onToggleFullscreen,
-  onOpenHandoff, danmakuOn = false, onOpenDanmaku, onClose,
+  onOpenHandoff, danmakuOn = false, onOpenDanmaku, subtitleOn = false, subtitleLabel, onCycleSubtitle, onImportSubtitle, onClose,
 }: PlaybackSettingsPanelProps) {
   const sleep = useSleepTimer();
+  const subFileRef = useRef<HTMLInputElement>(null);
   const [showCustomSleep, setShowCustomSleep] = useState(false);
   const [customSleepDraft, setCustomSleepDraft] = useState("");
   const tiles: QuickTile[] = [];
@@ -151,6 +157,25 @@ export function PlaybackSettingsPanel({
       active: danmakuOn,
       toggle: true,
       onClick: onOpenDanmaku,
+    });
+  }
+  if (hasMedia && !playbackDisabled && onCycleSubtitle) {
+    tiles.push({
+      id: "subtitle",
+      label: subtitleLabel || tr("player.subtitles"),
+      ariaLabel: tr("player.subtitles"),
+      icon: <span aria-hidden="true" className="text-[12px] font-bold">CC</span>,
+      active: subtitleOn,
+      toggle: true,
+      onClick: onCycleSubtitle,
+    });
+  }
+  if (hasMedia && !playbackDisabled && onImportSubtitle) {
+    tiles.push({
+      id: "importSubtitle",
+      label: tr("player.importSubtitle"),
+      icon: <span aria-hidden="true" className="text-[12px] font-bold">+CC</span>,
+      onClick: () => subFileRef.current?.click(),
     });
   }
   if (hasMedia && !playbackDisabled && onEnterPip) {
@@ -214,6 +239,13 @@ export function PlaybackSettingsPanel({
   }
 
   return <div className="playback-settings-sheet" data-sheet-body="">
+    <input
+      ref={subFileRef}
+      type="file"
+      className="hidden"
+      aria-label={tr("player.importSubtitle")}
+      onChange={(e) => { onImportSubtitle?.(e.target.files?.[0]); e.target.value = ""; }}
+    />
     <header className="playback-settings-header">
       <h2>{tr("feed.playbackSettings")}</h2>
       <Button aria-label={tr("feed.closePlaybackSettings")} className="ios-icon-button" onClick={onClose}><IClose size={18} /></Button>

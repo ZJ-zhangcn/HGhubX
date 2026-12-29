@@ -50,12 +50,14 @@ type Args = {
   toast: (msg: string, icon?: Toast["icon"], tag?: string) => void;
   /** Episode changes in fullscreen wait for the incoming source's decoded size. */
   episodeToast: (msg: string, immediate?: boolean) => void;
+  /** Source gave a thumbnails VTT — skip live seek frames while scrubbing. */
+  hasThumbnails?: boolean;
 };
 
 export function useFeedTouchGestures({
   videoRef, pinchRef, zoomStageRef, playbackClock, isDesktop, active, controlsLocked, setControlsLocked, showHoldGuide, holdEnabled, rate,
   rotated, fs, clean, setClean, idle, autoIdle, setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap,
-  episodesLength, go, dragFeed, settleDrag, duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast,
+  episodesLength, go, dragFeed, settleDrag, duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast, hasThumbnails = false,
 }: Args) {
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -90,6 +92,7 @@ export function useFeedTouchGestures({
     h.seek(t, "scrub_preview");
   };
   const liveSeek = (t: number) => {
+    if (hasThumbnails) return; // 有雪碧图预览时不再实时拉分片
     liveSeekTarget.current = t;
     if (liveSeekTimer.current != null) return;
     const wait = 120 - (performance.now() - liveSeekAt.current);

@@ -1,5 +1,7 @@
 export type ThumbCue = { start: number; end: number; url: string; x: number; y: number; w: number; h: number };
 
+const MAX_THUMB_CUES = 5000;
+
 const parseTs = (s: string) => {
   const [h, m, rest] = s.split(":");
   const [sec, ms] = rest.split(".");
@@ -9,6 +11,7 @@ const parseTs = (s: string) => {
 /** 解析 WebVTT 缩略图轨；sprite 地址按 VTT 地址补全为绝对 URL。 */
 export function parseThumbnailVtt(text: string, vttUrl: string): ThumbCue[] {
   const out: ThumbCue[] = [];
+  // ponytail: 5000 条封顶（≈28 小时），超长的 VTT 只取前面，防止解析/二分表被灌爆；真遇到更长的剧再说。
   for (const block of text.replace(/\r\n?/g, "\n").split(/\n{2,}/)) {
     const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
     const ti = lines.findIndex((l) => l.includes("-->"));
@@ -21,6 +24,7 @@ export function parseThumbnailVtt(text: string, vttUrl: string): ThumbCue[] {
     try { url = new URL(rawUrl, vttUrl).toString(); } catch { continue; }
     const m = /xywh=(\d+),(\d+),(\d+),(\d+)/.exec(frag);
     out.push({ start: parseTs(a), end: parseTs(b), url, x: m ? +m[1] : 0, y: m ? +m[2] : 0, w: m ? +m[3] : 160, h: m ? +m[4] : 90 });
+    if (out.length >= MAX_THUMB_CUES) break;
   }
   return out;
 }

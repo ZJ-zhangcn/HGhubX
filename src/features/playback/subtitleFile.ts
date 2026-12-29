@@ -2,7 +2,9 @@
 export function toVtt(text: string): string {
   const body = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (/^WEBVTT/.test(body.trimStart())) return body;
-  return `WEBVTT\n\n${body.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2").trim()}\n`;
+  /* SRT 常见 `0:00:01,000` 这种单位数小时，先补零再换逗号。 */
+  const cues = body.replace(/(\d{1,2}):(\d{2}):(\d{2}),(\d{3})/g, (_, h, m, s, ms) => `${h.padStart(2, "0")}:${m}:${s}.${ms}`);
+  return `WEBVTT\n\n${cues.trim()}\n`;
 }
 
 /** 按 UTF-8 解码，失败再退回 GBK（国内 SRT 常见 GB18030 编码）。 */

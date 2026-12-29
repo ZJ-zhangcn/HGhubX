@@ -1,14 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { cover, isMobile, subtitle } from "../../shared/api/api";
+import { cover, isMobile } from "../../shared/api/api";
 import { useAccount, useNavigationActions, usePlaybackAudio, usePlaybackChrome, usePreferences, useSourceState, useStickyToast, useToast } from "../../shared/model/store";
 import { Img, registerRotatedToastHost } from "../../shared/ui/ui";
 import { registerOverlayBack } from "../../shared/lib/back";
 import { PlaybackLock, VideoSurface, createPlaybackClock, preloadHls, useMediaSession, useVideoFit, type VideoHandle } from "../playback";
 import { LandscapeBrightnessOverlay, LandscapeGestureHud, usePlaybackQuality } from "../playback/LandscapeGestureHud";
 import { useLandscapeGestures } from "../playback/useLandscapeGestures";
-import { readSubtitleFile } from "../playback/subtitleFile";
-import { parseThumbnailVtt, type ThumbCue } from "../playback/thumbnailTrack";
-import type { PlaySubtitle } from "../../shared/api/types";
+import { useFeedSubtitles } from "./useFeedSubtitles";
 import { computeFeedWindow, useFeedMediaCache } from "./feedCache";
 import { useContentPreferences } from "../../shared/model/contentPreferences";
 import { sourceDisplayName } from "../../shared/model/sourceOrganization";
@@ -215,39 +213,7 @@ export default function Feed({
     requestDetail, putDetail, putPost, markChecked, setTagError, clearTagError,
     putPlayUrl, putHevcUrl, clearPlayUrl, clearAllPlayUrls, keepOnlyPlayUrl, isPlayUrlFresh, hasPlayUrl, putRelated, isCurrentPlayback, recordPlayStart, hasHistoryFor, resolvePrefetchEp,
   });
-  /* 外挂字幕：源声明的轨 + 本地导入的轨；默认选 default 轨（无则第一轨），CC 按钮循环 关闭→轨1→轨2… */
-  const [localSub, setLocalSub] = useState<PlaySubtitle | null>(null);
-  useEffect(() => { setLocalSub(null); }, [playKey]);
-  const remoteSubs = playSubtitles[playKey] ?? [];
-  const subs = useMemo(() => (localSub ? [...remoteSubs, localSub] : remoteSubs), [remoteSubs, localSub]);
-  const subDefault = subs.length ? Math.max(0, subs.findIndex((s) => s.default)) : -1;
-  const [subtitleTrack, setSubtitleTrack] = useState(-1);
-  useEffect(() => { setSubtitleTrack(subDefault); }, [playKey, subDefault]);
-  const cycleSubtitle = useCallback(() => {
-    if (!subs.length) return;
-    setSubtitleTrack((cur) => (cur + 1 >= subs.length ? -1 : cur + 1));
-  }, [subs.length]);
-  /* 缩略图预览：源给了 thumbnails VTT 才拉，切集重拉。 */
-  const thumbsUrl = playThumbnails[playKey];
-  const [thumbCues, setThumbCues] = useState<ThumbCue[]>([]);
-  useEffect(() => {
-    setThumbCues([]);
-    if (!thumbsUrl) return;
-    let alive = true;
-    fetch(subtitle(thumbsUrl))
-      .then((r) => (r.ok ? r.text() : ""))
-      .then((t) => { if (alive && t) setThumbCues(parseThumbnailVtt(t, thumbsUrl)); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [thumbsUrl]);
-  const importSubtitle = useCallback(async (file?: File) => {
-    if (!file) return;
-    try {
-      const { label, lang, url } = await readSubtitleFile(file);
-      setLocalSub({ label, lang, url, local: true });
-      setSubtitleTrack(remoteSubs.length);
-    } catch { /* 读取失败保持现状 */ }
-  }, [remoteSubs.length]);
+  const { subs, subtitleTrack, hasThumbnails, chromeProps: subtitleChromeProps } = useFeedSubtitles(`${activeSourceRev}:${curId}`, playKey, playSubtitles[playKey], playThumbnails[playKey]);
   const pickEpisodeFromControls = (ep: number) => {
     if (ep !== curEp) allowInteractivePlayback(ep, proxyRetry);
     pickEp(ep);
@@ -296,7 +262,7 @@ export default function Feed({
     videoRef, pinchRef, zoomStageRef, playbackClock, isDesktop, active, controlsLocked, setControlsLocked, showHoldGuide, rate,
     rotated, fs, clean, setClean, idle, autoIdle: phase !== "visible", setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap: episodeState.setEpMap,
     episodesLength: episodes.length, go, dragFeed, settleDrag, duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast: showEpisodeToast,
-    holdEnabled: !isDesktop && allowed && !panel && !tagMenu && !searching && orientTransition === "idle",
+    holdEnabled: !isDesktop && allowed && !panel && !tagMenu && !searching && orientTransition === "idle", hasThumbnails,
   });
   const autoplay = useFeedAutoplay({
     scope: JSON.stringify([permissionKey, playKey]), mode: prefs.autoplayMode, clock: playbackClock, duration,
@@ -558,8 +524,7 @@ export default function Feed({
         </div>
 
         <FeedPlayerShellChrome
-          videoRef={videoRef} barRef={barRef} playbackClock={playbackClock} danmaku={danmaku}
-          subtitleOn={subtitleTrack >= 0} subtitleLabel={subtitleTrack >= 0 ? subs[subtitleTrack]?.label : undefined} hasSubtitleTracks={subs.length > 0} onCycleSubtitle={cycleSubtitle} onImportSubtitle={importSubtitle} thumbnails={thumbCues}
+          videoRef={videoRef} barRef={barRef} playbackClock={playbackClock} danmaku={danmaku} {...subtitleChromeProps}
           isDesktop={isDesktop} active={active && !searching} fs={fs} idle={chromeIdle} rotated={rotated} vpLandscape={vpLandscape}
           theater={theater} setTheater={setTheater} fullscreen={fullscreen} controlsLocked={controlsLocked}
           paused={paused} duration={duration} rate={rate} setRate={setRate} effRate={effRate} gestureCue={cue} lockedRate={lockedRate} onUnlockSpeed={unlockSpeed}

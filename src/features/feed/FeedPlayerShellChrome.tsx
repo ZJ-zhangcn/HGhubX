@@ -765,6 +765,7 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
               onOpenHandoff={canHandoff ? openHandoff : undefined}
               danmakuOn={danmaku?.enabled}
               onOpenDanmaku={danmaku && kind === "video" ? () => { setPanel(null); setDanmakuOpen(true); } : undefined}
+              subtitleOn={subtitleOn} subtitleLabel={subtitleLabel} onCycleSubtitle={kind === "video" ? onCycleSubtitle : undefined} onImportSubtitle={kind === "video" ? onImportSubtitle : undefined}
               onClose={() => setPanel(null)} />
           </Sheet>
 
