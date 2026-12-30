@@ -1,11 +1,12 @@
 import type { VideoHandle, VideoSurfaceProps } from "../VideoSurface";
 import { consumeExpiredSleepTimer, consumeSleepTimerEpisodeEnd, SLEEP_TIMER_FIRED_EVENT } from "../../../shared/model/sleepTimer";
 import { clearDesktopVideoDimensions, reportDesktopVideoDimensions } from "../../../shared/model/portraitDock";
-import { isAndroid, isIos } from "../../../shared/api/api";
+import { isAndroid, isHarmony, isIos } from "../../../shared/api/api";
 import { isNativePipActive, registerIosNativePipController, subscribeNativePip } from "../nativePip";
 import { registerVideoPlayWanted } from "../mediaSession";
 import {
   decoderMode,
+  getNativeCapabilities,
   setDecoderMode as persistDecoderMode,
   setIosNativeUnderlayActive,
   subscribeNativeEngine,
@@ -121,9 +122,9 @@ export function startNative(
     trace: () => {},
   };
   const unbind = registerVideoPlayWanted(video, () => wanted);
-  const usesUnderlay = isAndroid || isIos;
+  const usesUnderlay = isAndroid || isIos || isHarmony;
   if (isIos) setIosNativeUnderlayActive(true);
-  const unbindIosPip = isIos
+  const unbindIosPip = isIos && getNativeCapabilities().backend === "avplayer"
     ? registerIosNativePipController((wantStart) => {
         if (stopped || failed) return false;
         void player.send("pip", wantStart ? 1 : 0);

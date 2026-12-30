@@ -130,18 +130,18 @@ export const DesktopPinnedSources = memo(function DesktopPinnedSources() {
   const installed = sourceState && sourceState !== "unsupported" ? sourceState.sources : [];
   const items = useMemo(() => {
     if (installed.length <= 1) return [];
-    const pinned = installed.filter((src) => organizationEntry(organization, src.id).pinned && (src.active || !organizationEntry(organization, src.id).archived));
-    if (pinned.length > 0) return pinned.slice(0, 5);
+    const pinned = installed.filter((src) => !src.active && organizationEntry(organization, src.id).pinned && !organizationEntry(organization, src.id).archived);
+    if (pinned.length > 0) return pinned.slice(0, 4);
     if (installed.length > 2 && recentIds.length >= 2) {
       const byId = new Map(installed.map((src) => [src.id, src]));
       const out: typeof installed = [];
       for (const id of recentIds) {
         const src = byId.get(id);
-        if (!src || (!src.active && organizationEntry(organization, src.id).archived)) continue;
+        if (!src || src.active || organizationEntry(organization, src.id).archived) continue;
         out.push(src);
-        if (out.length >= 4) break;
+        if (out.length >= 3) break;
       }
-      if (out.length >= 2) return out;
+      if (out.length >= 1) return out;
     }
     return [];
   }, [installed, organization, recentIds]);
@@ -225,7 +225,7 @@ export const DesktopRail = memo(function DesktopRail({ collapsed, onOpenSourceSw
             aria-label={tr("common.search")}
             title={`${tr("common.search")} (/)`}
           >
-            <span className="win-nav-symbol"><ISearch size={18} strokeWidth={1.7} /></span>
+            <span className="win-nav-symbol"><ISearch size={20} strokeWidth={1.7} /></span>
             <span className="win-nav-copy">{tr("common.search")}</span>
             <kbd className="win-nav-key">/</kbd>
           </Button>
@@ -257,14 +257,14 @@ export const DesktopRail = memo(function DesktopRail({ collapsed, onOpenSourceSw
             <Button aria-label={tr("app.rankings")} title={tr("app.rankings")} className={`win-nav-item ${onRailRoot("ranks") ? "is-selected" : onRailAncestor("ranks") ? "is-ancestor" : ""}`}
               aria-current={onRailRoot("ranks") ? "page" : undefined}
               onClick={() => { if (railBucket !== "ranks" || stack.length > 1) openRootPage({ kind: "ranks" }); }}>
-              <span className="win-nav-symbol"><ITrophy size={21} strokeWidth={1.7} /></span>
+              <span className="win-nav-symbol"><ITrophy size={20} strokeWidth={1.7} /></span>
               <span className="win-nav-copy">{tr("app.rankings")}</span>
             </Button>
           )}
           <Button aria-label={tr("nav.settings")} title={tr("nav.settings")} aria-describedby={updateDescription} className={`win-nav-item ${onRailRoot("settings") ? "is-selected" : onRailAncestor("settings") ? "is-ancestor" : ""}`}
             aria-current={onRailRoot("settings") ? "page" : undefined}
             onClick={() => { if (railBucket !== "settings" || stack.length > 1) openRootPage({ kind: "settings" }); }}>
-            <span className="win-nav-symbol relative"><ISettings size={21} strokeWidth={1.7} /><AppUpdateDot descriptionId={updateDescription} /></span>
+            <span className="win-nav-symbol relative"><ISettings size={20} strokeWidth={1.7} /><AppUpdateDot descriptionId={updateDescription} /></span>
             <span className="win-nav-copy">{tr("nav.settings")}</span>
           </Button>
         </div>
