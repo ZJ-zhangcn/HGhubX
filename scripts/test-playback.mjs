@@ -436,6 +436,47 @@ async function gestureChecks(page) {
     await badge.click();
     await badge.waitFor({ state: "detached" });
     await page.waitForFunction(() => document.querySelector("video")?.playbackRate === 1);
+    // 全屏自动隐藏控制栏后横拖：只出时间胶囊，不弹进度条和控制栏。
+    await page.getByRole("button", { name: "全屏", exact: true }).click();
+    await page.locator(".player-root.fs-landscape").waitFor();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.locator(".player-root.fs-immersive").waitFor();
+    await page.waitForFunction(() => !document.querySelector(".mobile-fs-header"), null, { timeout: 20000 });
+    const fsDrag = (type, x) => page.evaluate(([type, x]) => {
+      const surface = [...document.querySelectorAll("[data-playback-surface]")]
+        .sort((a, c) => c.getBoundingClientRect().width * c.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)[0];
+      const b = surface.getBoundingClientRect();
+      const at = { bubbles: true, pointerId: 94, pointerType: "touch", button: 0, clientX: b.x + x, clientY: b.y + b.height / 2 };
+      surface.dispatchEvent(new PointerEvent(type, type === "pointerup" ? { ...at, buttons: 0 } : at));
+    }, [type, x]);
+    await fsDrag("pointerdown", 60);
+    await fsDrag("pointermove", 220);
+    await page.waitForFunction(() => document.querySelector("[data-seek-bar]")?.dataset.scrubbing === "true");
+    const idleFsScrub = await page.evaluate(() => {
+      const bar = document.querySelector("[data-seek-bar]");
+      return {
+        header: !!document.querySelector(".mobile-fs-header"),
+        track: !!bar.querySelector(".overflow-hidden"),
+        pill: [...bar.querySelectorAll("*")].some(el => /\/ \d+:\d\d/.test(el.textContent || "")),
+      };
+    });
+    assert.equal(idleFsScrub.header, false, "Idle fullscreen scrub must not reveal the control header");
+    assert.equal(idleFsScrub.track, false, "Idle fullscreen scrub must not pop the progress bar");
+    assert.equal(idleFsScrub.pill, true, "Idle fullscreen scrub must still show the scrub time pill");
+    await fsDrag("pointerup", 220);
+    await page.waitForFunction(() => !document.querySelector("[data-seek-bar]"));
+    await page.evaluate(() => {
+      const surface = [...document.querySelectorAll("[data-playback-surface]")]
+        .sort((a, c) => c.getBoundingClientRect().width * c.getBoundingClientRect().height - a.getBoundingClientRect().width * a.getBoundingClientRect().height)[0];
+      const b = surface.getBoundingClientRect();
+      const at = { bubbles: true, pointerId: 95, pointerType: "touch", button: 0, clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 };
+      surface.dispatchEvent(new PointerEvent("pointerdown", at));
+      surface.dispatchEvent(new PointerEvent("pointerup", { ...at, buttons: 0 }));
+    });
+    await page.locator(".mobile-fs-header").waitFor({ state: "visible", timeout: 3000 });
+    await page.getByRole("button", { name: "退出全屏", exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".player-root:not(.fs-landscape):not(.fs-immersive)").waitFor();
   } finally {
     if (touching) await touch("touchCancel").catch(() => {});
     await cdp.detach();

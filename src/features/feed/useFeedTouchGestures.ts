@@ -75,6 +75,8 @@ export function useFeedTouchGestures({
   const cueTimer = useRef<number | undefined>(undefined);
   const scrubPreview = useMemo(() => createScrubPreviewStore(), []);
   const [gestureScrubbing, setGestureScrubbing] = useState(false);
+  /* 手势拖动开始时控制栏是隐藏的：整段拖动保持隐藏，只留时间/缩略图胶囊。 */
+  const [scrubFromIdle, setScrubFromIdle] = useState(false);
   const scrubTarget = useRef<number | null>(null);
   /* 拖动进度条时实时 seek 取帧：节流 120ms，上一次 seek 没完成就等 80ms 再补，避免 hls.js 段请求风暴。 */
   const liveSeekAt = useRef(0);
@@ -312,6 +314,7 @@ export function useFeedTouchGestures({
       if (gesture.current?.timer) window.clearTimeout(gesture.current.timer);
       if (gesture.current?.mode === "scrub") {
         setGestureScrubbing(false);
+        setScrubFromIdle(false);
         scrubPreview.set(null);
         scrubTarget.current = null;
         if (gesture.current.playing && activeRef.current) videoRef.current?.play();
@@ -324,9 +327,9 @@ export function useFeedTouchGestures({
       return;
     }
     if (gesture.current || e.button !== 0) return;
+    /* 自动隐藏态下的按下先不唤醒控制栏：拖动直接进拖动预览，只有轻点才 reveal（避免拖动总弹进度条）。 */
     const revealOnly = autoIdle && !clean && !idle;
-    if (revealOnly) wake();
-    else arm();
+    if (!revealOnly) arm();
     lastMoveArmAtRef.current = Date.now();
     const width = point.width || 1;
     const zone = getGestureZone(point.x, point.width);
@@ -349,6 +352,7 @@ export function useFeedTouchGestures({
         cur.y = startPoint.y;
         cur.mode = "hold";
         clearTap();
+        if (cur.revealOnly) wake();
         cur.hold = startSpeedHold(startPoint, initialHoldSpeedStep(rateRef.current));
         window.clearTimeout(cueTimer.current);
         updateHold(cur.hold);
@@ -414,7 +418,9 @@ export function useFeedTouchGestures({
         if (g.timer) window.clearTimeout(g.timer);
         g.mode = "scrub";
         clearTap();
-        wake();
+        /* 全屏拖动只出时间胶囊：控制栏已隐藏时不要唤醒整层控制栏，避免进度条反复弹出。 */
+        setScrubFromIdle((prev) => prev || idle || autoIdle);
+        if (!idle && !autoIdle) arm();
         videoRef.current?.pause();
       } else if (Math.abs(dy) > 14) {
         if (g.timer) window.clearTimeout(g.timer);
@@ -528,6 +534,9 @@ export function useFeedTouchGestures({
         const nextIdle = !idle;
         const wasFs = fs;
         const revealOnly = g.revealOnly;
+        /* 轻点（或首次轻点）才把隐藏的控制栏唤回来，同时结束拖动期的隐藏保持。 */
+        if (revealOnly) wake();
+        setScrubFromIdle(false);
         lastTapRef.current = {
           clean, idle, x: g.x, y: g.y, clientX: g.clientX, clientY: g.clientY, zone: g.zone,
           timer: window.setTimeout(() => {
@@ -745,6 +754,7 @@ export function useFeedTouchGestures({
     holdSpeed, lockedRate, cue, unlockSpeed,
     lockControls,
     scrubbing,
+    scrubFromIdle,
     scrubPreview,
     barRef,
     onDown,

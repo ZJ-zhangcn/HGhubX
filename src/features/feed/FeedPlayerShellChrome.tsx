@@ -490,31 +490,34 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
           }}>
           <div ref={barRef} data-seek-bar data-scrubbing={scrubbing || undefined} className="relative h-full" style={{ touchAction: "none" }}
             onPointerDown={onBarDown} onPointerMove={onBarMove} onPointerUp={(e) => onBarUp(e, false)} onPointerCancel={(e) => onBarUp(e, true)} onLostPointerCapture={(e) => onBarUp(e, true)}>
-            <div className="absolute inset-x-0 top-1/2 rounded-full overflow-hidden"
-              style={{
-                height: 7,
-                transform: scrubbing ? "translate3d(0, -50%, 0) scaleY(1)" : "translate3d(0, -50%, 0) scaleY(0.43)",
-                background: scrubbing ? "rgba(255,255,255,.32)" : "rgba(255,255,255,.26)",
-                boxShadow: scrubbing ? "0 2px 12px rgba(0,0,0,.5)" : "none",
-                transition: "transform .16s cubic-bezier(.2,0,0,1), background-color .16s ease",
-              }}>
-              <PlaybackProgress clock={playbackClock} duration={duration} preview={legacyPct} previewStore={scrubPreview} active={active && fs && (!idle || scrubbing)} className="h-full rounded-full"
+            {/* 控制栏隐藏时的手势拖动：只留时间/缩略图胶囊，不弹进度条。 */}
+            {!(idle && scrubbing) && (<>
+              <div className="absolute inset-x-0 top-1/2 rounded-full overflow-hidden"
                 style={{
+                  height: 7,
+                  transform: scrubbing ? "translate3d(0, -50%, 0) scaleY(1)" : "translate3d(0, -50%, 0) scaleY(0.43)",
+                  background: scrubbing ? "rgba(255,255,255,.32)" : "rgba(255,255,255,.26)",
+                  boxShadow: scrubbing ? "0 2px 12px rgba(0,0,0,.5)" : "none",
+                  transition: "transform .16s cubic-bezier(.2,0,0,1), background-color .16s ease",
+                }}>
+                <PlaybackProgress clock={playbackClock} duration={duration} preview={legacyPct} previewStore={scrubPreview} active={active && fs && (!idle || scrubbing)} className="h-full rounded-full"
+                  style={{
+                    background: "#fff",
+                    boxShadow: scrubbing ? "0 0 12px rgba(255,255,255,.55)" : "none",
+                    transition: scrubbing ? "none" : "background-color .16s ease",
+                  }} />
+              </div>
+              <PlaybackProgress clock={playbackClock} duration={duration} preview={legacyPct} previewStore={scrubPreview} active={active && fs && (!idle || scrubbing)} position
+                className="absolute top-1/2 rounded-full pointer-events-none"
+                style={{
+                  width: 15,
+                  height: 15,
                   background: "#fff",
-                  boxShadow: scrubbing ? "0 0 12px rgba(255,255,255,.55)" : "none",
-                  transition: scrubbing ? "none" : "background-color .16s ease",
+                  transform: scrubbing ? "translate(-50%, -50%) scale(1)" : "translate(-50%, -50%) scale(0.6)",
+                  boxShadow: scrubbing ? "0 0 0 4px rgba(255,255,255,.26), 0 2px 8px rgba(0,0,0,.6)" : "0 0 8px rgba(0,0,0,.55)",
+                  transition: "transform .14s ease, background-color .16s ease",
                 }} />
-            </div>
-            <PlaybackProgress clock={playbackClock} duration={duration} preview={legacyPct} previewStore={scrubPreview} active={active && fs && (!idle || scrubbing)} position
-              className="absolute top-1/2 rounded-full pointer-events-none"
-              style={{
-                width: 15,
-                height: 15,
-                background: "#fff",
-                transform: scrubbing ? "translate(-50%, -50%) scale(1)" : "translate(-50%, -50%) scale(0.6)",
-                boxShadow: scrubbing ? "0 0 0 4px rgba(255,255,255,.26), 0 2px 8px rgba(0,0,0,.6)" : "0 0 8px rgba(0,0,0,.55)",
-                transition: "transform .14s ease, background-color .16s ease",
-              }} />
+            </>)}
             {scrubbing && <ScrubTimePill previewStore={scrubPreview} fallbackPct={legacyPct} duration={duration} thumbnails={thumbnails} />}
           </div>
         </div>

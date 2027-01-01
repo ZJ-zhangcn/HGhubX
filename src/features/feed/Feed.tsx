@@ -125,7 +125,7 @@ export default function Feed({
   const { idle, setIdle, wake, arm, phase, fadeOpacity, stageProps } = useFsIdle(isDesktop, fs, prefs.fsIdleSecs, prefs.idleControlsTransparency,
     playerRootRef, !active || paused || waiting || !duration || !!err || controlsLocked || barScrubbing || desktopScrubbing || !!panel || !!quickMenu || tagMenu || searching || shortcutsOpen);
   useHomeNavIdle(!isDesktop && mode === "home" && active && effectiveVideoIds.length > 0, phase, fadeOpacity, arm);
-  const chromeIdle = idle || phase === "hidden" || controlsLocked;
+  const chromeIdleBase = idle || phase === "hidden" || controlsLocked;
 
   const isItemAllowed = useCallback((id: number | undefined) => {
     if (!filtering) return true;
@@ -257,13 +257,15 @@ export default function Feed({
 
   const {
     zoom, liveZoomRef, setZoom, holdSpeed, lockedRate, cue, unlockSpeed, lockControls,
-    scrubbing, scrubPreview, barRef, onDown, onMove, onUp, onBarDown, onBarMove, onBarUp, chromeSwipeProps,
+    scrubbing, scrubFromIdle, scrubPreview, barRef, onDown, onMove, onUp, onBarDown, onBarMove, onBarUp, chromeSwipeProps,
   } = useFeedTouchGestures({
     videoRef, pinchRef, zoomStageRef, playbackClock, isDesktop, active, controlsLocked, setControlsLocked, showHoldGuide, rate,
     rotated, fs, clean, setClean, idle, autoIdle: phase !== "visible", setIdle, arm, wake, swipeEp, kind, curId, epMap, setEpMap: episodeState.setEpMap,
     episodesLength: episodes.length, go, dragFeed, settleDrag, duration, playUrl, playKey, setPanel, setTagMenu, toast, episodeToast: showEpisodeToast,
     holdEnabled: !isDesktop && allowed && !panel && !tagMenu && !searching && orientTransition === "idle", hasThumbnails,
   });
+  /* 手势拖动从隐藏态开始：整段拖动保持控制栏隐藏（暂停视频会把 phase 顶回 visible）。 */
+  const chromeIdle = chromeIdleBase || scrubFromIdle;
   const autoplay = useFeedAutoplay({
     scope: JSON.stringify([permissionKey, playKey]), mode: prefs.autoplayMode, clock: playbackClock, duration,
     enabled: mediaActive && allowed && kind === "video" && !err && !scrubbing && !desktopScrubbing,
