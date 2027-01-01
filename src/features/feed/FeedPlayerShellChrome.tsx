@@ -609,8 +609,9 @@ export const FeedPlayerShellChrome = memo(function FeedPlayerShellChrome({
                     aria-pressed={!!subtitleOn}
                     onClick={() => { triggerHaptic("tap"); if (hasSubtitleTracks) onCycleSubtitle?.(); else subFileRef.current?.click(); }}
                     className={`mobile-fs-btn hg-chip shrink-0 rounded-full flex items-center justify-center px-2 text-[12px] font-bold pressable${subtitleOn ? " is-on" : " opacity-75"}`}
+                    style={subtitleOn ? { width: "auto", paddingLeft: 10, paddingRight: 10 } : undefined}
                   >
-                    {subtitleOn ? (subtitleLabel || tr("player.subtitles")) : "CC"}
+                    {subtitleOn ? <span className="truncate" style={{ maxWidth: 88 }}>{subtitleLabel || tr("player.subtitles")}</span> : "CC"}
                   </Button>
                   <input
                     ref={subFileRef}
